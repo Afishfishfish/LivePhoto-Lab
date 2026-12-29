@@ -29,6 +29,9 @@ internal static partial class Install {
     static readonly string Exe=Path.Combine(Dir,FileName);
     static readonly string RemoveFile=Path.Combine(Dir,"Remove.cmd");
     static readonly string Command=Quote(Exe)+" \"%1\"";
+    const string OldMenuTitle="用微软照片播放实况 · 2.0";
+    const string SingleTitle="仅播放这一张 · 2.0";
+    static readonly string SingleCommand=Quote(Exe)+" --single \"%1\"";
     static readonly string IconPath=Quote(Exe)+",0";
     static readonly string SystemCmd=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"cmd.exe");
     static readonly string UninstCmd=Quote(SystemCmd)+" /d /s /c "+Quote(Quote(RemoveFile));
@@ -87,8 +90,8 @@ internal static partial class Install {
             new Field(Prog+@"\shell\open\command","",Command),
             new Field(App,"FriendlyAppName",Name),new Field(App+@"\SupportedTypes",".livp",""),
             new Field(App+@"\shell\open\command","",Command),
-            new Field(Menu,"","用微软照片播放实况 · 2.0"),new Field(Menu,"Icon",IconPath),
-            new Field(Menu+@"\command","",Command),
+            new Field(Menu,"",SingleTitle),new Field(Menu,"Icon",IconPath),
+            new Field(Menu+@"\command","",SingleCommand),
             new Field(Browse,"","连续浏览同目录实况 · 2.0"),new Field(Browse,"Icon",IconPath),
             new Field(Browse,"MultiSelectModel","Single"),
             new Field(Browse+@"\command","",Quote(Exe)+" --browse \"%1\""),
@@ -144,8 +147,28 @@ internal static partial class Install {
                 using(var k=Registry.CurrentUser.OpenSubKey(State,true))k.SetValue("Hash",previous);
                 throw;
             }
-            File.Delete(backup);
+            try{File.Delete(backup);}catch(IOException){MessageBox.Show("更新已完成。请在关闭旧预览后清理备份文件。\n"+backup,Title);}
+            catch(UnauthorizedAccessException){MessageBox.Show("已更新，旧文件备份仍在安装目录。",Title);}
         }finally{if(File.Exists(staged))File.Delete(staged);}
+    }
+    // Beta used the default command for this menu. Only migrate that exact pair.
+    static bool BetaMenu(){
+        return Object.Equals(Get(Menu,""),OldMenuTitle)&&
+            Object.Equals(Get(Menu+@"\command",""),Command);
+    }
+    static void ReplaceValue(string key,string before,string after){
+        using(var k=Registry.CurrentUser.OpenSubKey(key,true)){
+            if(k==null||k.GetValueKind("")!=RegistryValueKind.String||
+                !Object.Equals(k.GetValue("",null,RegistryValueOptions.DoNotExpandEnvironmentNames),before))
+                throw new IOException("右键菜单已变化，请重新检查。");
+            k.SetValue("",after,RegistryValueKind.String);
+        }
+    }
+    static void ChangeMenu(bool upgrade){
+        string oldTitle=upgrade?OldMenuTitle:SingleTitle,newTitle=upgrade?SingleTitle:OldMenuTitle;
+        ReplaceValue(Menu,oldTitle,newTitle);
+        try{ReplaceValue(Menu+@"\command",upgrade?Command:SingleCommand,upgrade?SingleCommand:Command);}
+        catch{ReplaceValue(Menu,newTitle,oldTitle);throw;}
     }
     static void Apply(){
         Paths();
@@ -153,12 +176,26 @@ internal static partial class Install {
             CheckInstalled();
             string previous=Hash(Exe),next=Hash(Application.ExecutablePath);
             var records=Fields(previous);
-            foreach(var existing in records) {
+            bool migrate=BetaMenu();
+            var missing=new List<Field>();
+            foreach(var existing in records){
+                if(migrate&&existing.Key==""&&(existing.Path==Menu||existing.Path==Menu+@"\command"))continue;
                 object data=Get(existing.Path,existing.Key);
-                if(data!=null&&!Object.Equals(data,existing.Data))throw new IOException("本版注册项已被其他程序修改，未覆盖。");
+                if(data==null)missing.Add(existing);
+                else if(!Object.Equals(data,existing.Data))
+                    throw new IOException("本版注册项已被其他程序修改，未覆盖。");
             }
-            foreach(var existing in records)if(Get(existing.Path,existing.Key)==null)existing.Add();
-            if(previous!=next)Update(previous,next);
+            var repaired=new List<Field>();
+            bool changed=false;
+            try{
+                foreach(var v in missing){v.Add();repaired.Add(v);}
+                if(migrate){ChangeMenu(true);changed=true;}
+                if(previous!=next)Update(previous,next);
+            }catch{
+                if(changed)ChangeMenu(false);
+                for(int i=repaired.Count-1;i>=0;--i)repaired[i].Undo();
+                throw;
+            }
             Notify();
             return;
         }
@@ -212,6 +249,10 @@ internal static partial class Install {
             if(choice==DialogResult.Yes)ManageThumbnail(false);
         }
         string hash=Hash(Exe);
+        if(BetaMenu()){
+            new Field(Menu,"",OldMenuTitle).Undo();
+            new Field(Menu+@"\command","",Command).Undo();
+        }
         Drop(Fields(hash));
         if(!fromApp){
             File.Delete(Exe);File.Delete(RemoveFile);
@@ -226,7 +267,7 @@ internal static partial class Install {
     }
     static void Guide(){
         if(Current()){
-            MessageBox.Show("默认关联已生效。现在可以双击 .livp，在微软「照片」里点击「动态」。",Title);
+            MessageBox.Show("默认关联已生效。双击本地 .livp 可连续浏览。右键「仅播放这一张」只打开当前文件。",Title);
             return;
         }
         if(MessageBox.Show("安装完成。要打开 Windows 默认应用设置吗？\n\n在 .livp 一栏选择 LivePhoto Lab 2.0，然后点「设置默认值」。\nJPG 保持原样。若没有跳转，右键任意 .livp → 打开方式 → 选择其他应用 → LivePhoto Lab 2.0 → 始终。",

@@ -88,6 +88,21 @@ class Checks(unittest.TestCase):
         for label in ("Remove-AppxPackage","Remove-AppxProvisionedPackage","ms-photos:viewer"):
             self.assertNotIn(label,"".join(p.read_text("utf-8-sig") for p in SRC.glob("*.cs")))
 
+    def test_rc_routes(self):
+        motion=(SRC/"Motion.cs").read_text("utf-8-sig")
+        setup=(SRC/"Install.cs").read_text("utf-8-sig")
+        view=(SRC/"ExplorerAlbum.cs").read_text("utf-8-sig")
+        self.assertIn('action==""&&local&&defaultPhotos',motion)
+        self.assertIn('new Field(Menu+@"\\command","",SingleCommand)',setup)
+        self.assertIn('ChangeMenu(false)',setup)
+        for flag in ('--single','--browse','--folder','--browse-next','--browse-prev'):
+            self.assertIn(flag,motion)
+        for guard in ('before.Contains(folder)','tabs.Count!=1','pid!=folderPid','GetForegroundWindow()==photos'):
+            self.assertIn(guard,view)
+        self.assertEqual(view.count('ShowWindowAsync(folder,7)'),1)
+        for dangerous in ('WM_CLOSE','SendMessage(','PostMessage(','CloseMainWindow','SendKeys'):
+            self.assertNotIn(dangerous,view)
+
     def test_native_album(self):
         view=(SRC/"ExplorerAlbum.cs").read_text("utf-8-sig")
         watch=(SRC/"Watch.cs").read_text("utf-8-sig")

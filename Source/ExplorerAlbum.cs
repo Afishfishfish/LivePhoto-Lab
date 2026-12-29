@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -17,6 +18,16 @@ internal sealed class ExplorerAlbum {
     [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr handle,out uint pid);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr window,StringBuilder text,int capacity);
 
+    delegate bool TopWindow(IntPtr window,IntPtr unused);
+    [DllImport("user32.dll")]static extern bool EnumWindows(TopWindow visit,IntPtr unused);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr window,StringBuilder text,int size);
+    [DllImport("user32.dll")]static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")]static extern bool ShowWindowAsync(IntPtr window,int command);
+
+    readonly HashSet<IntPtr> before=new HashSet<IntPtr>();
+    bool captured;
+    IntPtr folder;
+    uint folderPid;
     readonly string path;
     readonly Stopwatch age=new Stopwatch();
     internal sealed class Once {
@@ -41,17 +52,22 @@ internal sealed class ExplorerAlbum {
         if(group==null||group.Selected==null||!group.Paths.Contains(group.Selected))
             throw new IOException("没有可选的组内预览。");
         foreach(string file in group.Paths)if(!File.Exists(file))throw new IOException("内存相册已失效。");
+        var request=new ExplorerAlbum(group.Selected);
+        if(!selectOnly)request.captured=EnumWindows(delegate(IntPtr w,IntPtr unused){
+            request.before.Add(w);return true;
+        },IntPtr.Zero);
         Select(group.Selected);
         if(selectOnly)return true;
         if(!PhotoShell.IsDefault())return false;
-        var request=new ExplorerAlbum(group.Selected);
         request.age.Start();
         var worker=new Thread(request.Run){IsBackground=true};
         worker.SetApartmentState(ApartmentState.MTA);
         worker.Start();
         // If Explorer is busy, leave the selection to the user. Never retry an activation.
         worker.Join(4800);
-        return request.gate.Finish();
+        bool launched=request.gate.Finish();
+        if(launched&&request.folder!=IntPtr.Zero)group.Presenter=request;
+        return launched;
     }
     static bool FolderWindow(IntPtr handle){
         if(handle==IntPtr.Zero)return false;
@@ -60,6 +76,40 @@ internal sealed class ExplorerAlbum {
         uint pid;GetWindowThreadProcessId(handle,out pid);
         using(var process=Process.GetProcessById((int)pid))
             return String.Equals(process.ProcessName,"explorer",StringComparison.OrdinalIgnoreCase);
+    }
+    // Never close an Explorer window. Minimize only a new, dedicated view and
+    // only after the matching Photos window has taken the foreground.
+    internal void OnPhotoVisible(IntPtr photos){
+        if(folder==IntPtr.Zero||photos==IntPtr.Zero||GetForegroundWindow()!=photos)return;
+        var thread=new Thread(new ThreadStart(delegate{
+            try{
+                if(!Dedicated(photos))return;
+                var root=AutomationElement.FromHandle(folder);
+                var tabs=root.FindAll(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.TabItem));
+                if(tabs.Count!=1)return;
+                var name=new OrCondition(
+                    new PropertyCondition(AutomationElement.NameProperty,Path.GetFileName(path)),
+                    new PropertyCondition(AutomationElement.NameProperty,Path.GetFileNameWithoutExtension(path)));
+                var match=new AndCondition(name,
+                    new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem));
+                if(root.FindFirst(TreeScope.Descendants,match)==null||!Dedicated(photos))return;
+                ShowWindowAsync(folder,7); // SW_SHOWMINNOACTIVE
+            }catch(Exception){/* Switching away or inaccessible UI leaves the folder as-is. */}
+        })){IsBackground=true};
+        thread.SetApartmentState(ApartmentState.MTA);
+        thread.Start();
+    }
+    bool Dedicated(IntPtr photos){
+        if(!captured||before.Contains(folder)||IsIconic(folder)||!FolderWindow(folder))return false;
+        uint pid;GetWindowThreadProcessId(folder,out pid);
+        if(folderPid==0||pid!=folderPid)return false;
+        string leaf=Path.GetFileName(Path.GetDirectoryName(path));
+        var title=new StringBuilder(1024);
+        if(!leaf.StartsWith("View-",StringComparison.Ordinal)||leaf.Length!=37||
+            GetWindowText(folder,title,title.Capacity)<=0||
+            title.ToString().IndexOf(leaf,StringComparison.OrdinalIgnoreCase)<0)return false;
+        return age.ElapsedMilliseconds<12000&&GetForegroundWindow()==photos;
     }
     void Run(){
         try{TryView();}catch(Exception){/* Keep Explorer open for an explicit double-click. */}
@@ -87,6 +137,10 @@ internal sealed class ExplorerAlbum {
             if(!PhotoShell.IsDefault()||!File.Exists(path)||!((SelectionItemPattern)sel).Current.IsSelected||
                !FolderWindow(hwnd)||hwnd!=GetForegroundWindow()||age.ElapsedMilliseconds>=4200)return;
             if(!gate.Claim())return;
+            if(captured&&!before.Contains(hwnd)){
+                GetWindowThreadProcessId(hwnd,out folderPid);
+                folder=hwnd;
+            }
             try{((InvokePattern)inv).Invoke();}
             catch(Exception){gate.Failed();}
             return;

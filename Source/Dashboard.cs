@@ -50,7 +50,7 @@ internal static partial class Install {
         internal Dashboard(){
             SuspendLayout();
             AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-            Text="LivePhoto Lab  ·  2.0 Beta 3";
+            Text="LivePhoto Lab  ·  2.0 RC 1";
             ClientSize=new Size(612,608);
             Font=new Font("Microsoft YaHei UI",9.5f);
             BackColor=Color.FromArgb(245,249,249);
@@ -58,8 +58,8 @@ internal static partial class Install {
             MaximizeBox=false;MinimizeBox=true;
             Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Line(26,14,438,48,"LivePhoto Lab",ink,22,true);
-            Line(440,22,150,32,"2.0   /   BETA  3",teal,11,true);
-            Line(28,62,564,30,"双击用微软「照片」播放实况。右键可连续浏览或提取原件。",ink,10,false);
+            Line(440,22,150,32,"2.0   /   RC  1",teal,11,true);
+            Line(28,62,564,30,"双击本地 LIVP 连续浏览，右键可仅播放这一张或提取原件。",ink,10,false);
             status=Line(28,104,558,32,"",teal,11,true);
             Line(28,137,558,28,Dir,Color.DimGray,9,false);
             engine=Line(28,183,380,40,"",ink,10,false);
@@ -76,8 +76,8 @@ internal static partial class Install {
                     ManageThumbnail(add);
                 else throw new OperationCanceledException("已取消");
             },false);
-            Line(28,339,555,30,"仅为当前账户安装。保留 v1.6、WinFsp 和现有文件关联。",ink,9.5f,false);
-            Line(28,366,555,30,"缩略图可选，单独授权。未检测到 WinFsp 时请补装 Developer。",Color.DimGray,9,false);
+            Line(28,339,555,30,"双击时读取同目录的实况照片，每组最多 12 张。保留 v1.6。",ink,9.5f,false);
+            Line(28,366,555,30,"JPG 默认用微软「照片」时启用。其他情况默认只读当前一张。",Color.DimGray,9,false);
             install=Item("安装 2.0",28,413,218,delegate{
                 if(!PhotoShell.Available())throw new IOException("未识别微软照片，请先确认可以用它打开 JPG。");
                 Motion.Preflight();Apply();Guide();
@@ -85,7 +85,7 @@ internal static partial class Install {
             Item("重新检测",258,413,104,delegate{Scan();},false);
             Item("自检",374,413,96,delegate{if(Check()!=0)throw new IOException("自检未通过，请按报告处理后重试。");},false);
             remove=Item("卸载 2.0",482,413,100,delegate{if(Install.Remove()!=0)throw new OperationCanceledException("已取消卸载");},false);
-            action=Line(28,466,552,32,"安装前会用内置样片实测内存卷。",teal,9,false);
+            action=Line(28,466,552,32,"安装前会实测内存卷。仅可选缩略图组件需要管理员权限。",teal,9,false);
             var trial=new Button{Text="免安装试用连续浏览",DialogResult=DialogResult.Retry,
                 FlatStyle=FlatStyle.Flat,BackColor=Color.White,ForeColor=teal};
             trial.SetBounds(28,509,218,40);Controls.Add(trial);

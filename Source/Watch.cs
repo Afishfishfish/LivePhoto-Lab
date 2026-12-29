@@ -115,6 +115,10 @@ internal sealed class PhotoWatch:ApplicationContext {
             if(GetWindowText(target,title,title.Capacity)>0){
                 int index=album.IndexInTitle(title.ToString());
                 if(index>=0&&index!=visibleIndex){
+                    if(album.Presenter!=null){
+                        var presenter=album.Presenter;album.Presenter=null;
+                        presenter.OnPhotoVisible(target);
+                    }
                     visibleIndex=index;
                     stateInfo.Text="照片窗口 · 第 "+(index+1)+" / "+album.Paths.Count+" 张";
                 }

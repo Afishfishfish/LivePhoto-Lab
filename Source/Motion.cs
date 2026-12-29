@@ -10,8 +10,8 @@ using System.Security.Cryptography;
 [assembly: AssemblyTitle("LivePhoto Lab 2.0")]
 [assembly: AssemblyProduct("LivePhoto Lab 2.0")]
 [assembly: AssemblyDescription("LivePhoto Lab 2.0")]
-[assembly: AssemblyFileVersion("2.0.0.2")]
-[assembly: AssemblyVersion("2.0.0.2")]
+[assembly: AssemblyFileVersion("2.0.0.3")]
+[assembly: AssemblyVersion("2.0.0.3")]
 namespace LivePhotoLab {
 static class Motion {
     static readonly byte[] Prefix=Encoding.ASCII.GetBytes("http://ns.adobe.com/xap/1.0/\0");
@@ -162,12 +162,40 @@ static class Motion {
             if(!status.EndsWith("独立读取 JPEG 像素成功",StringComparison.Ordinal))throw new IOException(status);
         }
     }
-    static void Open(Photo source,string preferred,bool manual,string group,bool selectOnly){
+    // The plain file argument is the existing Windows association, including Beta installs.
+    internal static bool UseAlbum(string action,bool local,bool defaultPhotos){
+        if(action=="--browse"||action=="--folder"||action=="--browse-next"||action=="--browse-prev")return true;
+        return action==""&&local&&defaultPhotos;
+    }
+    static bool CanReadNeighbors(string path){
+        try{
+            if(path.StartsWith(@"\\",StringComparison.Ordinal))return false;
+            DriveType drive=new DriveInfo(Path.GetPathRoot(path)).DriveType;
+            if(drive!=DriveType.Fixed&&drive!=DriveType.Removable&&drive!=DriveType.Ram)return false;
+            const FileAttributes skip=FileAttributes.Offline|FileAttributes.Hidden|
+                FileAttributes.System|FileAttributes.ReparsePoint;
+            return (File.GetAttributes(path)&skip)==0&&
+                (File.GetAttributes(Path.GetDirectoryName(path))&skip)==0;
+        }catch(Exception){return false;}
+    }
+    static void Open(Photo source,string preferred,bool manual,string group,bool selectOnly,bool automatic,int direction){
         string route=manual?"manual":preferred;
         using(var session=new RamSession()){
             Album album=group==null?null:new Album();
             Picture image=Original(source);
-            string path=album==null?Publish(session,image):album.Publish(session,group,image);
+            string path=null;
+            if(album!=null){
+                try{path=album.Publish(session,group,image,direction);}
+                catch(Exception error){
+                    // If listing the parent is denied, the selected file may still be readable.
+                    // After a mount is created always propagate failures, never start a second session.
+                    if(!automatic||session.MountPoint!=null||
+                       !(error is IOException||error is UnauthorizedAccessException||
+                         error is System.Security.SecurityException))throw;
+                    album=null;
+                }
+            }
+            if(album==null)path=Publish(session,image);
             GC.Collect();
             if(album!=null&&(album.Paths.Count>1||selectOnly)){
                 if(!ExplorerAlbum.Open(album,selectOnly))
@@ -201,11 +229,11 @@ static class Motion {
         }
         if(args.Length==1&&(arg=="--check"||arg=="--remove"))return Install.Run(arg);
         if(args.Length==1&&(arg=="--thumb-install"||arg=="--thumb-remove"))return ThumbnailSetup.Run(args);
-        bool manual=arg=="--manual",browse=arg=="--browse"||arg=="--folder",extract=arg=="--extract";
+        bool manual=arg=="--manual",browse=UseAlbum(arg,false,false),extract=arg=="--extract";
         Diagnostic=manual||arg=="--open";
         try{
             string file;
-            int index=(Diagnostic||browse||extract)?1:0;
+            int index=(Diagnostic||browse||extract||arg=="--single")?1:0;
             Log("LivePhoto Lab 2.0 "+(manual?"manual":"open"));
             if(args.Length==index){
                 using(var d=new OpenFileDialog{Title=browse?"选择一张 LIVP 试用连续浏览（建议 02-H264.livp）":"用微软照片打开实况照片",Filter="实况照片|*.livp"}){
@@ -221,7 +249,10 @@ static class Motion {
             if(source.Still==null||source.Movie==null)throw new InvalidDataException("原包内需要同时有图片和视频。");
             Log("输入 "+source.ImageExt+" / "+source.VideoExt);
             string preferred=PhotoShell.Preferred();
-            Open(source,preferred,manual,browse?file:null,arg=="--folder");
+            bool automatic=index==0;
+            bool grouped=UseAlbum(automatic?"":arg,automatic&&CanReadNeighbors(file),preferred=="default");
+            int direction=arg=="--browse-next"?1:arg=="--browse-prev"?-1:0;
+            Open(source,preferred,manual,grouped?file:null,arg=="--folder",automatic,direction);
             return 0;
         }catch(OperationCanceledException){Log("用户结束测试");return 0;}
         catch(Exception ex){

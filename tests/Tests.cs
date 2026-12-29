@@ -83,6 +83,20 @@ namespace LivePhotoLab {
         }
 
         static void Navigation(){
+            Require(Motion.UseAlbum("",true,true),"double click local photo");
+            Require(!Motion.UseAlbum("",false,true)&&!Motion.UseAlbum("",true,false),"single fallback");
+            foreach(string option in new[]{"--manual","--open","--single","--extract"})
+                Require(!Motion.UseAlbum(option,true,true),"single route "+option);
+            foreach(string option in new[]{"--folder","--browse","--browse-prev","--browse-next"})
+                Require(Motion.UseAlbum(option,false,false),"explicit route "+option);
+            for(int n=1;n<=300;n++)for(int pos=0;pos<n;pos++)for(int d=-1;d<=1;d++){
+                int start=Album.StartIndex(pos,n,d),end=Album.EndIndex(pos,n,d,start);
+                if(start<0||end>n||start>pos||end<=pos||end-start>Album.PageSize||
+                    (d>0&&start!=pos)||(d<0&&end!=pos+1)||
+                    (d==0&&((pos>0&&pos==start)||(pos<n-1&&pos==end-1))))
+                    throw new Exception("bad album boundary");
+            }
+            Require(true,"album bounds through 300 items");
             var first=new ExplorerAlbum.Once();
             Require(first.Waiting&&first.Claim()&&!first.Claim()&&first.Finish(),"one activation for a group");
             var expired=new ExplorerAlbum.Once();

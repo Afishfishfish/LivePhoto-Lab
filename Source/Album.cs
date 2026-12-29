@@ -11,6 +11,7 @@ internal sealed class Album {
     internal readonly string Key="MVIMG_"+Guid.NewGuid().ToString("N").Substring(0,10)+"_";
     internal readonly List<string> Paths=new List<string>();
     internal string Previous, Next, Selected;
+    internal ExplorerAlbum Presenter;
     internal int Skipped;
 
     internal static List<string> Files(string selected){
@@ -28,9 +29,20 @@ internal sealed class Album {
         return files;
     }
 
-    internal string Publish(RamSession session,string selected,Motion.Picture primary){
+    // Center the clicked photo. A tray page starts immediately outside the last visible range.
+    internal static int StartIndex(int pos,int count,int direction){
+        if(direction>0)return pos;
+        if(direction<0)return Math.Max(0,pos-PageSize+1);
+        return Math.Max(0,Math.Min(pos-PageSize/2,count-PageSize));
+    }
+    internal static int EndIndex(int pos,int count,int direction,int first){
+        if(direction<0)return pos+1;
+        return Math.Min(count,first+PageSize);
+    }
+    internal string Publish(RamSession session,string selected,Motion.Picture primary,int direction){
         List<string> all=Files(selected);
-        int pos=all.IndexOf(selected),first=pos-pos%PageSize,last=Math.Min(first+PageSize,all.Count);
+        int pos=all.IndexOf(selected),first=StartIndex(pos,all.Count,direction);
+        int last=EndIndex(pos,all.Count,direction,first);
         var page=new SortedDictionary<int,Motion.Picture>();
         page.Add(pos,primary);
         int used=primary.Length,largest=primary.Length;
@@ -77,9 +89,9 @@ internal sealed class Album {
         }
         return -1;
     }
-    static void StartPage(string file){
+    static void StartPage(string file,string action){
         using(var process=Process.Start(new ProcessStartInfo{
-            FileName=Application.ExecutablePath,Arguments="--browse \""+file+"\"",UseShellExecute=false})){}
+            FileName=Application.ExecutablePath,Arguments=action+" \""+file+"\"",UseShellExecute=false})){}
     }
     static void Add(ContextMenuStrip menu,string label,Action action){
         menu.Items.Add(label,null,delegate{
@@ -87,8 +99,8 @@ internal sealed class Album {
         });
     }
     internal void Populate(ContextMenuStrip menu){
-        if(Previous!=null)Add(menu,"打开上一组",delegate{StartPage(Previous);});
-        if(Next!=null)Add(menu,"打开下一组",delegate{StartPage(Next);});
+        if(Previous!=null)Add(menu,"打开上一组",delegate{StartPage(Previous,"--browse-prev");});
+        if(Next!=null)Add(menu,"打开下一组",delegate{StartPage(Next,"--browse-next");});
         if(Skipped>0)menu.Items.Add("未能读取 "+Skipped+" 张相邻照片").Enabled=false;
         menu.Items.Add(new ToolStripSeparator());
     }

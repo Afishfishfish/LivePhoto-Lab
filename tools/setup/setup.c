@@ -19,7 +19,7 @@ D WaitForSingleObject(H,D);
 int GetExitCodeProcess(H,D*),CoCreateGuid(void*),MessageBoxW(H,const W*,const W*,D);
 void ExitProcess(D) __attribute__((noreturn));
 #define BAD ((H)-1)
-#define TITLE L"LivePhoto Lab 2.0   /   Beta 3"
+#define TITLE L"LivePhoto Lab 2.0   /   RC 1"
 #include "payload.h"
 
 static W dir[512]={1},fw[512]={1},compiler[512]={1},comp[512]={1},file[512]={1},cmd[4096]={1},logpath[512]={1},app[512]={1};
