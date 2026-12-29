@@ -23,6 +23,8 @@
     <Reference Include="System.Xml" />
     <Reference Include="System.Xaml" />
     <Reference Include="WindowsBase" />
+    <Reference Include="UIAutomationClient" />
+    <Reference Include="UIAutomationTypes" />
     <Reference Include="PresentationCore" />
     <Reference Include="PresentationFramework" />
   </ItemGroup>
@@ -36,6 +38,7 @@
     <EmbeddedResource Include="Source\Mode4.xml"><LogicalName>Mode4.xml</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Source\Sample.livp"><LogicalName>Test.livp</LogicalName></EmbeddedResource>
     <Compile Include="Source\Album.cs" />
+    <Compile Include="Source\ExplorerAlbum.cs" />
     <Compile Include="Source\Extract.cs" />
     <Compile Include="Source\Dashboard.cs" />
     <Compile Include="Source\ThumbnailSetup.cs" />

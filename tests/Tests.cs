@@ -83,27 +83,19 @@ namespace LivePhotoLab {
         }
 
         static void Navigation(){
+            var first=new ExplorerAlbum.Once();
+            Require(first.Waiting&&first.Claim()&&!first.Claim()&&first.Finish(),"one activation for a group");
+            var expired=new ExplorerAlbum.Once();
+            Require(!expired.Finish()&&!expired.Claim(),"no late open after timeout");
+            var failed=new ExplorerAlbum.Once();
+            failed.Claim();failed.Failed();
+            Require(!failed.Finish()&&!failed.Claim(),"no retry on uncertain activation");
             var group=new Album();
             group.Paths.Add(group.Key+"000000.MP.jpg");
             group.Paths.Add(group.Key+"000002.MP.jpg");
             Require(group.IndexInTitle("Photos - "+group.Paths[1])==1,"resolve current preview with gaps");
             Require(group.IndexInTitle(group.Key+"000000.MP")==0,"hidden jpg extension");
             Require(group.IndexInTitle("unrelated.MP.jpg")==-1,"ignore unrelated photos");
-            var s=new ArrowStep();
-            Require(s.Step(0,1,3,false,false,false)==-1,"wait for press");
-            Require(s.Step(20,1,3,false,true,false)==-1,"native navigation gets priority");
-            Require(s.Step(419,1,3,false,false,false)==-1,"defer for 400 ms");
-            Require(s.Step(420,1,3,false,false,false)==2,"right moves to third photo");
-            s.Step(450,2,3,false,false,false);s.Step(470,2,3,true,false,false);
-            Require(s.Step(900,1,3,false,false,false)==-1,"no second move after native change");
-            s.Step(950,1,3,true,false,false);
-            Require(s.Step(1400,1,3,true,false,false)==0,"left moves to first photo");
-            Require(s.Step(2000,1,3,true,false,false)==-1,"no auto-repeat");
-            s.Step(2100,0,3,false,false,false);s.Step(2120,0,3,true,false,false);
-            Require(s.Step(2530,0,3,false,false,false)==-1,"stop at first");
-            s.Step(2600,1,3,false,false,false);s.Step(2620,1,3,false,true,false);
-            s.Reset();
-            Require(s.Step(3070,1,3,false,false,false)==-1,"cancel after focus loss");
         }
 
         [STAThread]

@@ -50,15 +50,15 @@ internal static partial class Install {
         internal Dashboard(){
             SuspendLayout();
             AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-            Text="LivePhoto Lab  ·  2.0 Beta 2";
-            ClientSize=new Size(612,570);
+            Text="LivePhoto Lab  ·  2.0 Beta 3";
+            ClientSize=new Size(612,608);
             Font=new Font("Microsoft YaHei UI",9.5f);
             BackColor=Color.FromArgb(245,249,249);
             StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;
             MaximizeBox=false;MinimizeBox=true;
             Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Line(26,14,438,48,"LivePhoto Lab",ink,22,true);
-            Line(440,22,150,32,"2.0   /   BETA  2",teal,11,true);
+            Line(440,22,150,32,"2.0   /   BETA  3",teal,11,true);
             Line(28,62,564,30,"双击用微软「照片」播放实况。右键可连续浏览或提取原件。",ink,10,false);
             status=Line(28,104,558,32,"",teal,11,true);
             Line(28,137,558,28,Dir,Color.DimGray,9,false);
@@ -89,7 +89,10 @@ internal static partial class Install {
             var trial=new Button{Text="免安装试用连续浏览",DialogResult=DialogResult.Retry,
                 FlatStyle=FlatStyle.Flat,BackColor=Color.White,ForeColor=teal};
             trial.SetBounds(28,509,218,40);Controls.Add(trial);
-            Line(258,506,330,46,"仅本组照片在前台时辅助左右切图。\n可从托盘关闭，试用不更改默认应用。",ink,9,false);
+            var locate=new Button{Text="仅定位，由我双击",DialogResult=DialogResult.Ignore,
+                FlatStyle=FlatStyle.Flat,BackColor=Color.White,ForeColor=ink};
+            locate.SetBounds(258,509,324,40);Controls.Add(locate);
+            Line(28,554,560,38,"以上两项都免安装。通过资源管理器进入，由微软「照片」处理左右键。",ink,9,false);
             Scan();ResumeLayout(true);
         }
         void Scan(){

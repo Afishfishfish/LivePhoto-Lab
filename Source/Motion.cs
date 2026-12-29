@@ -10,8 +10,8 @@ using System.Security.Cryptography;
 [assembly: AssemblyTitle("LivePhoto Lab 2.0")]
 [assembly: AssemblyProduct("LivePhoto Lab 2.0")]
 [assembly: AssemblyDescription("LivePhoto Lab 2.0")]
-[assembly: AssemblyFileVersion("2.0.0.1")]
-[assembly: AssemblyVersion("2.0.0.1")]
+[assembly: AssemblyFileVersion("2.0.0.2")]
+[assembly: AssemblyVersion("2.0.0.2")]
 namespace LivePhotoLab {
 static class Motion {
     static readonly byte[] Prefix=Encoding.ASCII.GetBytes("http://ns.adobe.com/xap/1.0/\0");
@@ -162,14 +162,17 @@ static class Motion {
             if(!status.EndsWith("独立读取 JPEG 像素成功",StringComparison.Ordinal))throw new IOException(status);
         }
     }
-    static void Open(Photo source,string preferred,bool manual,string group){
+    static void Open(Photo source,string preferred,bool manual,string group,bool selectOnly){
         string route=manual?"manual":preferred;
         using(var session=new RamSession()){
             Album album=group==null?null:new Album();
             Picture image=Original(source);
             string path=album==null?Publish(session,image):album.Publish(session,group,image);
             GC.Collect();
-            if(!Launch(path,route)){
+            if(album!=null&&(album.Paths.Count>1||selectOnly)){
+                if(!ExplorerAlbum.Open(album,selectOnly))
+                    MessageBox.Show("已在资源管理器选中内存相册中的起始 JPG。\n请在该文件夹双击选中的图片。若 JPG 默认应用不同，请右键选择「打开方式 → 照片」。\n只打开一张，再在照片里使用左右键。",Title);
+            }else if(!Launch(path,route)){
                 if(route=="manual")throw new RamError("无法启动资源管理器。");
                 route=Other(route);
                 if(!Launch(path,route)){
@@ -190,15 +193,15 @@ static class Motion {
             (args.Length==0&&String.Equals(Path.GetFileName(Application.ExecutablePath),"Setup20.exe",StringComparison.OrdinalIgnoreCase));
         if(setup){
             int rc=Install.Run("--setup");
-            if(rc!=24)return rc;
-            arg="--browse";args=new[]{arg};
+            if(rc!=24&&rc!=25)return rc;
+            arg=rc==25?"--folder":"--browse";args=new[]{arg};
         }
         if(args.Length==1&&arg=="--verify"){
             try{CheckSample();ThumbnailSetup.Payload();return 0;}catch{return 2;}
         }
         if(args.Length==1&&(arg=="--check"||arg=="--remove"))return Install.Run(arg);
         if(args.Length==1&&(arg=="--thumb-install"||arg=="--thumb-remove"))return ThumbnailSetup.Run(args);
-        bool manual=arg=="--manual",browse=arg=="--browse",extract=arg=="--extract";
+        bool manual=arg=="--manual",browse=arg=="--browse"||arg=="--folder",extract=arg=="--extract";
         Diagnostic=manual||arg=="--open";
         try{
             string file;
@@ -218,7 +221,7 @@ static class Motion {
             if(source.Still==null||source.Movie==null)throw new InvalidDataException("原包内需要同时有图片和视频。");
             Log("输入 "+source.ImageExt+" / "+source.VideoExt);
             string preferred=PhotoShell.Preferred();
-            Open(source,preferred,manual,browse?file:null);
+            Open(source,preferred,manual,browse?file:null,arg=="--folder");
             return 0;
         }catch(OperationCanceledException){Log("用户结束测试");return 0;}
         catch(Exception ex){

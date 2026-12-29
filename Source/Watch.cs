@@ -13,18 +13,9 @@ internal sealed class PhotoWatch:ApplicationContext {
     [DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint id);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,StringBuilder text,int size);
-    [DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")]static extern short GetAsyncKeyState(int key);
-    [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr window);
     readonly Album album;
-    readonly ArrowStep step=new ArrowStep();
-    readonly Timer arrows=new Timer{Interval=20};
-    readonly StringBuilder caption=new StringBuilder(512);
-    IntPtr active;
-    uint activeOwner;
     int visibleIndex=-1;
-    ToolStripMenuItem stateInfo;
-    long freezeUntil;
+    readonly ToolStripMenuItem stateInfo=new ToolStripMenuItem("等待照片窗口"){Enabled=false};
     readonly Timer timer=new Timer{Interval=1000};
     readonly NotifyIcon icon=new NotifyIcon();
     readonly ContextMenuStrip menu=new ContextMenuStrip();
@@ -43,25 +34,14 @@ internal sealed class PhotoWatch:ApplicationContext {
         try{icon.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Information;}catch{icon.Icon=SystemIcons.Information;}
         menu.Items.Add(album==null?"原视频模式":"连续浏览 · "+album.Paths.Count+" 张").Enabled=false;
         if(album!=null){
-            if(album.Paths.Count>1){
-                stateInfo=new ToolStripMenuItem("辅助切图 · 等待识别照片窗口"){Enabled=false};
-                menu.Items.Add(stateInfo);
-                var toggle=new ToolStripMenuItem("方向键辅助 · 仅本组前台窗口"){
-                    Checked=true,CheckOnClick=true};
-                toggle.CheckedChanged+=delegate{
-                    ResetArrows();visibleIndex=-1;arrows.Enabled=toggle.Checked;
-                    stateInfo.Text=toggle.Checked?"辅助切图 · 等待识别照片窗口":"辅助切图已关闭";
-                };
-                menu.Items.Add(toggle);
-                arrows.Tick+=delegate{PollArrows();};arrows.Start();
-            }
+            menu.Items.Add(stateInfo);
             menu.Items.Add("在资源管理器定位本组",null,delegate{
                 try{PhotoShell.Open(visibleIndex>=0?album.Paths[visibleIndex]:path,"manual");}
                 catch(Exception ex){MessageBox.Show(ex.Message,"连续浏览");}
             });
             album.Populate(menu);
         }
-        menu.Items.Add("检查预览文件",null,delegate{Inspect();});
+        menu.Items.Add(album==null?"检查预览文件":"检查最初选中的预览",null,delegate{Inspect();});
         menu.Items.Add("释放本次预览的内存",null,delegate{StopManually();});
         icon.ContextMenuStrip=menu;
         icon.DoubleClick+=delegate{Inspect();};icon.Visible=true;
@@ -78,62 +58,6 @@ internal sealed class PhotoWatch:ApplicationContext {
             }
         }catch(Exception){return false;}
     }
-    int CaptionIndex(IntPtr window){
-        caption.Length=0;
-        if(window==IntPtr.Zero||GetWindowText(window,caption,caption.Capacity)<=0)return -1;
-        return album.IndexInTitle(caption.ToString());
-    }
-    void ResetArrows(){
-        active=IntPtr.Zero;activeOwner=0;step.Reset();
-    }
-    static bool Held(int keyCode){return GetAsyncKeyState(keyCode)<0;}
-    bool FocusExisting(int index){
-        IntPtr found=IntPtr.Zero;
-        EnumWindows(delegate(IntPtr w,IntPtr unused){
-            if(!IsWindowVisible(w)||w==active||CaptionIndex(w)!=index)return true;
-            uint pid;GetWindowThreadProcessId(w,out pid);
-            if(!IsPhotos(pid))return true;
-            found=w;return false;
-        },IntPtr.Zero);
-        return found!=IntPtr.Zero&&GetForegroundWindow()==active&&SetForegroundWindow(found);
-    }
-    void PollArrows(){
-        if(stopping||busy||menu.Visible||age.ElapsedMilliseconds<freezeUntil||
-           !session.Alive){ResetArrows();return;}
-        IntPtr window=GetForegroundWindow();
-        if(window==IntPtr.Zero){ResetArrows();return;}
-        uint pid;GetWindowThreadProcessId(window,out pid);
-        if(window!=active||pid!=activeOwner){
-            ResetArrows();
-            if(CaptionIndex(window)<0||!IsPhotos(pid)){arrows.Interval=120;return;}
-            active=window;activeOwner=pid;arrows.Interval=20;
-        }
-        int index=CaptionIndex(window);
-        if(index<0||window!=GetForegroundWindow()){ResetArrows();return;}
-        if(visibleIndex!=index){
-            visibleIndex=index;
-            stateInfo.Text="已识别本组第 "+(index+1)+" / "+album.Paths.Count+" 张";
-        }
-        target=window;owner=pid;seen=true;lostSince=hiddenSince=-1;
-        // Only the current album window. No keyboard hook, hotkey registration or input log.
-        bool modified=Held(0x10)||Held(0x11)||Held(0x12)||Held(0x5B)||Held(0x5C);
-        int next=step.Step(age.ElapsedMilliseconds,index,album.Paths.Count,Held(0x25),Held(0x27),modified);
-        if(next<0||window!=GetForegroundWindow()||CaptionIndex(window)!=index)return;
-        busy=true;
-        try{
-            if(!FocusExisting(next)&&window==GetForegroundWindow()&&CaptionIndex(window)==index){
-                string route=PhotoShell.Preferred();
-                if(window!=GetForegroundWindow()||CaptionIndex(window)!=index)return;
-                PhotoShell.Open(album.Paths[next],route);
-                stateInfo.Text="已请求第 "+(next+1)+" 张，等待照片窗口";
-            }
-        }catch(Exception ex){
-            icon.ShowBalloonTip(4500,"切图未完成",ex.Message,ToolTipIcon.Warning);
-        }finally{
-            freezeUntil=age.ElapsedMilliseconds+350;
-            ResetArrows();busy=false;
-        }
-    }
     void Inspect(){
         if(stopping||busy)return;
         busy=true;
@@ -143,7 +67,7 @@ internal sealed class PhotoWatch:ApplicationContext {
             if(MessageBox.Show(status+"\n\n要在资源管理器中选中同一个内存文件吗？可右键选「打开方式 → 照片」。",
                 "实况照片 · 重新打开",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes){
                 PhotoShell.Open(path,"manual");
-                target=IntPtr.Zero;seen=false;notified=false;lostSince=hiddenSince=-1;age.Restart();freezeUntil=0;ResetArrows();
+                target=IntPtr.Zero;seen=false;notified=false;lostSince=hiddenSince=-1;age.Restart();
             }
         }catch(Exception e){MessageBox.Show(e.Message,"内存预览检查");}
         finally{busy=false;}
@@ -186,6 +110,16 @@ internal sealed class PhotoWatch:ApplicationContext {
         if(!session.Alive){Finish("内存卷进程意外退出");return;}
         long now=age.ElapsedMilliseconds;
         bool match=Locate();
+        if(match&&album!=null){
+            var title=new StringBuilder(512);
+            if(GetWindowText(target,title,title.Capacity)>0){
+                int index=album.IndexInTitle(title.ToString());
+                if(index>=0&&index!=visibleIndex){
+                    visibleIndex=index;
+                    stateInfo.Text="照片窗口 · 第 "+(index+1)+" / "+album.Paths.Count+" 张";
+                }
+            }
+        }
         if(match||Same()){
             seen=true;lostSince=-1;
             if(match||IsWindowVisible(target)){
@@ -211,12 +145,12 @@ internal sealed class PhotoWatch:ApplicationContext {
     }
     void Finish(string why){
         if(stopping)return;
-        stopping=true;arrows.Stop();timer.Stop();icon.Visible=false;Motion.Log(why);
+        stopping=true;timer.Stop();icon.Visible=false;Motion.Log(why);
         if(Motion.Diagnostic&&session.Alive)session.Probe("卸载前",true);
         ExitThread();
     }
     protected override void Dispose(bool disposing){
-        if(disposing){arrows.Stop();arrows.Dispose();timer.Stop();timer.Dispose();icon.Visible=false;icon.Dispose();menu.Dispose();}
+        if(disposing){timer.Stop();timer.Dispose();icon.Visible=false;icon.Dispose();menu.Dispose();}
         base.Dispose(disposing);
     }
 }

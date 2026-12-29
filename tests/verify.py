@@ -88,6 +88,28 @@ class Checks(unittest.TestCase):
         for label in ("Remove-AppxPackage","Remove-AppxProvisionedPackage","ms-photos:viewer"):
             self.assertNotIn(label,"".join(p.read_text("utf-8-sig") for p in SRC.glob("*.cs")))
 
+    def test_native_album(self):
+        view=(SRC/"ExplorerAlbum.cs").read_text("utf-8-sig")
+        watch=(SRC/"Watch.cs").read_text("utf-8-sig")
+        album=(SRC/"Album.cs").read_text("utf-8-sig")
+        motion=(SRC/"Motion.cs").read_text("utf-8-sig")
+        self.assertIn("else if(!Launch(path,route))",motion)
+        self.assertEqual(motion.count("ExplorerAlbum.Open("),1)
+        self.assertNotIn("PhotoShell.Open(file,PhotoShell.Preferred())",album)
+        self.assertNotIn("PhotoShell.Open(",watch[watch.index("    void Tick()"):])
+        for feature in ("GetAsyncKeyState","SetForegroundWindow","SendKeys","RegisterHotKey","ArrowStep"):
+            self.assertNotIn(feature,watch+album+view)
+        self.assertEqual(view.count('((InvokePattern)inv).Invoke()'),1)
+        self.assertIn('if(selectOnly)return true;',view)
+        self.assertIn('if(!gate.Claim())return;',view)
+        self.assertIn('hwnd!=GetForegroundWindow()',view)
+        self.assertIn('chosen.Length!=1',view)
+        for script in [*ROOT.glob("*.cmd"), ROOT/"tools/build.cmd"]:
+            for line in script.read_text("ascii").splitlines():
+                if "/target:" in line:
+                    for key in ("UIAutomationClient.dll","UIAutomationTypes.dll"):
+                        self.assertIn("/r:"+key,line)
+
     def test_project_references(self):
         project = ET.parse(ROOT / "LivePhotoLab.csproj")
         includes = {e.attrib["Include"].replace("\\", "/") for e in project.iter()
