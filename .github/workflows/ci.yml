@@ -42,6 +42,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tests/verify.py
+      - run: python3 tests/arrows.py
       - name: Exercise the thumbnail implementation with mock interfaces
         run: |
           mkdir -p build

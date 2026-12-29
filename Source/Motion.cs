@@ -10,8 +10,8 @@ using System.Security.Cryptography;
 [assembly: AssemblyTitle("LivePhoto Lab 2.0")]
 [assembly: AssemblyProduct("LivePhoto Lab 2.0")]
 [assembly: AssemblyDescription("LivePhoto Lab 2.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyFileVersion("2.0.0.1")]
+[assembly: AssemblyVersion("2.0.0.1")]
 namespace LivePhotoLab {
 static class Motion {
     static readonly byte[] Prefix=Encoding.ASCII.GetBytes("http://ns.adobe.com/xap/1.0/\0");
@@ -186,12 +186,17 @@ static class Motion {
     [STAThread]static int Main(string[] args){
         Application.EnableVisualStyles();
         string arg=args.Length>0?args[0]:"";
-        if(args.Length==0&&String.Equals(Path.GetFileName(Application.ExecutablePath),"Setup20.exe",StringComparison.OrdinalIgnoreCase))
-            return Install.Run("--setup");
+        bool setup=(args.Length==1&&arg=="--setup")||
+            (args.Length==0&&String.Equals(Path.GetFileName(Application.ExecutablePath),"Setup20.exe",StringComparison.OrdinalIgnoreCase));
+        if(setup){
+            int rc=Install.Run("--setup");
+            if(rc!=24)return rc;
+            arg="--browse";args=new[]{arg};
+        }
         if(args.Length==1&&arg=="--verify"){
             try{CheckSample();ThumbnailSetup.Payload();return 0;}catch{return 2;}
         }
-        if(args.Length==1&&(arg=="--setup"||arg=="--check"||arg=="--remove"))return Install.Run(arg);
+        if(args.Length==1&&(arg=="--check"||arg=="--remove"))return Install.Run(arg);
         if(args.Length==1&&(arg=="--thumb-install"||arg=="--thumb-remove"))return ThumbnailSetup.Run(args);
         bool manual=arg=="--manual",browse=arg=="--browse",extract=arg=="--extract";
         Diagnostic=manual||arg=="--open";
@@ -200,7 +205,7 @@ static class Motion {
             int index=(Diagnostic||browse||extract)?1:0;
             Log("LivePhoto Lab 2.0 "+(manual?"manual":"open"));
             if(args.Length==index){
-                using(var d=new OpenFileDialog{Title="用微软照片打开实况照片",Filter="实况照片|*.livp"}){
+                using(var d=new OpenFileDialog{Title=browse?"选择一张 LIVP 试用连续浏览（建议 02-H264.livp）":"用微软照片打开实况照片",Filter="实况照片|*.livp"}){
                     if(d.ShowDialog()!=DialogResult.OK)return 0;
                     file=d.FileName;
                 }

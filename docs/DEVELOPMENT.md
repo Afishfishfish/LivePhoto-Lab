@@ -42,7 +42,7 @@ python3 tools/setup/package.py
 引导程序的 Windows API 模拟测试覆盖直接编译、GAC 回退、编译失败、缺失编译器和写入失败。生成的 Windows 压缩包还包含三张有编号的无声 H.264 合成样片。可从 Windows PowerShell 测试 EXE 的离线编译路径，全程不安装。退出码 0 表示成功。
 
 ```powershell
-$p = Start-Process .\LivePhotoLab-2.0-beta1-x64.exe -ArgumentList '--verify' -Wait -PassThru
+$p = Start-Process .\LivePhotoLab-2.0-beta2-x64.exe -ArgumentList '--verify' -Wait -PassThru
 $p.ExitCode
 ```
 

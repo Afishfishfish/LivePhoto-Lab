@@ -5,7 +5,37 @@ using System.IO;
 using System.Windows.Forms;
 
 namespace LivePhotoLab {
-// Every page is a separate, short-lived directory. We never intercept keystrokes.
+// Deterministic state only. -1 means "do nothing". Let Photos handle the press first.
+internal sealed class ArrowStep {
+    int origin=-1, direction=0;
+    long due=0;
+    bool armed=false;
+
+    internal void Reset(){
+        origin=-1;direction=0;due=0;armed=false;
+    }
+    internal int Step(long now,int index,int count,bool left,bool right,bool modified){
+        if(index<0||index>=count||modified||(left&&right)){
+            Reset();return -1;
+        }
+        if(index!=origin){
+            Reset();origin=index;
+        }
+        if((direction==1&&left)||(direction==-1&&right)){
+            Reset();return -1;
+        }
+        if(!left&&!right)armed=true;
+        else if(armed&&direction==0){
+            armed=false;direction=left?-1:1;due=now+400;
+        }
+        if(direction==0||now<due)return -1;
+        int next=index+direction;
+        direction=0;armed=false;
+        return next>=0&&next<count?next:-1;
+    }
+}
+
+// Every page is a separate, short-lived directory.
 internal sealed class Album {
     internal const int PageSize=12, Budget=128*Photo.MB;
     internal readonly string Key="MVIMG_"+Guid.NewGuid().ToString("N").Substring(0,10)+"_";
@@ -67,6 +97,15 @@ internal sealed class Album {
             if(item.Key==pos)Selected=path;
         }
         return Selected;
+    }
+    internal int IndexInTitle(string title){
+        int at=title.IndexOf(Key,StringComparison.OrdinalIgnoreCase);
+        if(at<0)return -1;
+        for(int i=0;i<Paths.Count;i++){
+            string token=Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(Paths[i]));
+            if(title.IndexOf(token,StringComparison.OrdinalIgnoreCase)==at)return i;
+        }
+        return -1;
     }
     static void StartPage(string file){
         using(var process=Process.Start(new ProcessStartInfo{

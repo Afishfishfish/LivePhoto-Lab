@@ -261,7 +261,7 @@ internal static partial class Install {
                 try{
                     if(option=="--remove")return Remove();
                     if(option=="--check")return Check();
-                    using(var ui=new Dashboard())ui.ShowDialog();
+                    using(var ui=new Dashboard())if(ui.ShowDialog()==DialogResult.Retry)return 24;
                     return 0;
                 }finally{gate.ReleaseMutex();}
             }

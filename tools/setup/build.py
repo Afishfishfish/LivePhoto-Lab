@@ -5,7 +5,7 @@ import subprocess as sp
 import re, os, hashlib, json, tempfile, struct, shutil
 here=Path(__file__).resolve().parent
 root=here.parents[1]
-dest=root/'build'/'LivePhotoLab-2.0-beta1-x64.exe'
+dest=root/'build'/'LivePhotoLab-2.0-beta2-x64.exe'
 temp=tempfile.TemporaryDirectory(prefix="livp-setup-")
 os.chdir(temp.name)
 def run(*args):sp.run(args,check=True)
