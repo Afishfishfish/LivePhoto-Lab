@@ -127,9 +127,15 @@ internal sealed class RamSession:IDisposable {
         }
     }
     internal string Probe(string what,bool pixels){
+        bool ignored;
+        return Probe(what,pixels,out ignored);
+    }
+    internal string Probe(string what,bool pixels,out bool passed){
+        passed=false;
         string result;
         try{
             VerifyPublished();
+            passed=!pixels;
             result="内存卷在线，重新打开成功，完整文件 SHA256 一致";
         }catch(Exception e){
             result="重读失败 "+e.GetType().Name+" 0x"+e.HResult.ToString("X8")+(e is RamError?" "+e.Message:"");
@@ -148,8 +154,9 @@ internal sealed class RamSession:IDisposable {
                     int stride=checked((pic.PixelWidth*pic.Format.BitsPerPixel+7)/8);
                     var data=new byte[checked(stride*pic.PixelHeight)];
                     pic.CopyPixels(data,stride,0);
-                    result+="，独立读取图像像素成功";
                 }
+                result+="，独立读取图像像素成功";
+                passed=true;
             }catch(Exception exc){result+="，独立读取封面失败 0x"+exc.HResult.ToString("X8");}
         }
         Motion.Log(what+"  "+result);return result;

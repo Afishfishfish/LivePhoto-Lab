@@ -306,6 +306,7 @@ internal static partial class Install {
                         var result=ui.ShowDialog();
                         if(result==DialogResult.Retry)return 24;
                         if(result==DialogResult.Ignore)return 25;
+                        if(result==DialogResult.Yes)return 26;
                     }
                     return 0;
                 }finally{gate.ReleaseMutex();}

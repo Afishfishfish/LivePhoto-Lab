@@ -32,7 +32,7 @@ internal sealed class PhotoWatch:ApplicationContext {
         this.session=session;this.key=key;this.path=path;this.album=album;
         icon.Text="实况照片 2.0 · "+key;
         try{icon.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Information;}catch{icon.Icon=SystemIcons.Information;}
-        menu.Items.Add(album==null?"原视频模式":"连续浏览 · "+album.Paths.Count+" 张").Enabled=false;
+        menu.Items.Add(album==null?"原视频模式":(album.Quiet?"后台相册 · ":"兼容浏览 · ")+album.Paths.Count+" 张").Enabled=false;
         if(album!=null){
             menu.Items.Add(stateInfo);
             menu.Items.Add("在资源管理器定位本组",null,delegate{
@@ -144,7 +144,7 @@ internal sealed class PhotoWatch:ApplicationContext {
         }else{
             State("等待匹配窗口");
             if(now>=20000&&!notified){
-                notified=true;icon.ShowBalloonTip(6000,"未匹配到窗口","请在托盘手动释放。始终未识别时将在 10 分钟后退出。",ToolTipIcon.Info);
+                notified=true;icon.ShowBalloonTip(6000,"未匹配到窗口","若照片未打开，可右键原件选连续浏览。当前预览可在托盘手动释放。",ToolTipIcon.Info);
             }
             if(now>=600000){Finish("未识别窗口，10 分钟到期");return;}
         }

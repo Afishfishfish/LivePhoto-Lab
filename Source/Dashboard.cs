@@ -50,7 +50,7 @@ internal static partial class Install {
         internal Dashboard(){
             SuspendLayout();
             AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-            Text="LivePhoto Lab  ·  2.0 RC 2";
+            Text="LivePhoto Lab  ·  2.0 RC 3";
             ClientSize=new Size(612,608);
             Font=new Font("Microsoft YaHei UI",9.5f);
             BackColor=Color.FromArgb(245,249,249);
@@ -58,7 +58,7 @@ internal static partial class Install {
             MaximizeBox=false;MinimizeBox=true;
             Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Line(26,14,438,48,"LivePhoto Lab",ink,22,true);
-            Line(440,22,150,32,"2.0   /   RC  2",teal,11,true);
+            Line(440,22,150,32,"2.0   /   RC  3",teal,11,true);
             Line(28,62,564,30,"双击 LIVP，按文件名混合浏览同目录的实况、JPG、HEIC 等照片。",ink,10,false);
             status=Line(28,104,558,32,"",teal,11,true);
             Line(28,137,558,28,Dir,Color.DimGray,9,false);
@@ -76,7 +76,7 @@ internal static partial class Install {
                     ManageThumbnail(add);
                 else throw new OperationCanceledException("已取消");
             },false);
-            Line(28,339,555,30,"双击时读取同目录的实况照片，每组最多 12 张。保留 v1.6。",ink,9.5f,false);
+            Line(28,339,555,30,"双击 LIVP 时在后台准备混合相册，每组最多 12 张。",ink,9.5f,false);
             Line(28,366,555,30,"JPG 默认用微软「照片」时启用。其他情况默认只读当前一张。",Color.DimGray,9,false);
             install=Item("安装 2.0",28,413,218,delegate{
                 if(!PhotoShell.Available())throw new IOException("未识别微软照片，请先确认可以用它打开 JPG。");
@@ -86,13 +86,16 @@ internal static partial class Install {
             Item("自检",374,413,96,delegate{if(Check()!=0)throw new IOException("自检未通过，请按报告处理后重试。");},false);
             remove=Item("卸载 2.0",482,413,100,delegate{if(Install.Remove()!=0)throw new OperationCanceledException("已取消卸载");},false);
             action=Line(28,466,552,32,"安装前会实测内存卷。仅可选缩略图组件需要管理员权限。",teal,9,false);
-            var trial=new Button{Text="免安装试用连续浏览",DialogResult=DialogResult.Retry,
+            var trial=new Button{Text="无弹窗试用",DialogResult=DialogResult.Retry,
                 FlatStyle=FlatStyle.Flat,BackColor=Color.White,ForeColor=teal};
-            trial.SetBounds(28,509,218,40);Controls.Add(trial);
+            trial.SetBounds(28,509,176,40);Controls.Add(trial);
+            var compat=new Button{Text="兼容试用（RC 2）",DialogResult=DialogResult.Yes,
+                FlatStyle=FlatStyle.Flat,BackColor=Color.White,ForeColor=ink};
+            compat.SetBounds(217,509,176,40);Controls.Add(compat);
             var locate=new Button{Text="仅定位，由我双击",DialogResult=DialogResult.Ignore,
                 FlatStyle=FlatStyle.Flat,BackColor=Color.White,ForeColor=ink};
-            locate.SetBounds(258,509,324,40);Controls.Add(locate);
-            Line(28,554,560,38,"以上两项都免安装。通过资源管理器进入，由微软「照片」处理左右键。",ink,9,false);
+            locate.SetBounds(406,509,176,40);Controls.Add(locate);
+            Line(28,554,560,38,"三项均免安装。先试左侧，若不能翻页，再试中间的资源管理器模式。",ink,9,false);
             Scan();ResumeLayout(true);
         }
         void Scan(){

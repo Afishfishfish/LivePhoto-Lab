@@ -131,6 +131,17 @@ namespace LivePhotoLab {
                 Require(!Motion.UseAlbum(option,true,true),"single route "+option);
             foreach(string option in new[]{"--folder","--browse","--browse-prev","--browse-next"})
                 Require(Motion.UseAlbum(option,false,false),"explicit route "+option);
+            foreach(string option in new[]{"","--quiet","--quiet-prev","--quiet-next"})
+                Require(Motion.UseAlbum(option,true,true)&&Motion.QuietRoute(option),"private Shell route "+option);
+            foreach(string option in new[]{"--browse","--browse-prev","--browse-next","--folder"})
+                Require(!Motion.QuietRoute(option),"explicit Explorer route "+option);
+            var expected=new System.Collections.Generic.List<string>{@"X:\View\01.jpg",@"X:\View\02.MP.jpg",@"X:\View\03.heic"};
+            string target=expected[1];
+            Require(QuietAlbum.FindStart(expected,target,new[]{target,expected[2],expected[0]})==0,"Shell order may differ");
+            Require(QuietAlbum.FindStart(expected,target,new[]{expected[0],target})==-1,"wait for whole group");
+            Require(QuietAlbum.FindStart(expected,target,new[]{target,target,expected[0]})==-1,"reject duplicate");
+            Require(QuietAlbum.FindStart(expected,target,new[]{@"X:\Other\01.jpg",target,expected[2]})==-1,"reject unrelated folder");
+            Require(QuietAlbum.FindStart(expected,"outside.jpg",expected.ToArray())==-1,"refuse wrong selection");
             for(int n=1;n<=300;n++)for(int pos=0;pos<n;pos++)for(int d=-1;d<=1;d++){
                 int start=Album.StartIndex(pos,n,d),end=Album.EndIndex(pos,n,d,start);
                 if(start<0||end>n||start>pos||end<=pos||end-start>Album.PageSize||

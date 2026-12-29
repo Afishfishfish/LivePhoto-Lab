@@ -39,6 +39,7 @@
     <EmbeddedResource Include="Source\Sample.livp"><LogicalName>Test.livp</LogicalName></EmbeddedResource>
     <Compile Include="Source\Album.cs" />
     <Compile Include="Source\ExplorerAlbum.cs" />
+    <Compile Include="Source\QuietAlbum.cs" />
     <Compile Include="Source\Extract.cs" />
     <Compile Include="Source\Dashboard.cs" />
     <Compile Include="Source\ThumbnailSetup.cs" />

@@ -70,3 +70,13 @@ Beta 2 在原生导航未响应时再次单独打开目标文件，实测会产�
 按白名单枚举本层普通照片和 LIVP。Motion.ReadPreview 对 LIVP 沿用原封装路径，对普通图只检查基本文件头、限制长度并原样读取，使用空视频段计算摘要。文件头检查不保证系统能解码。组内图片全部通过同一 MEMFS 句柄和摘要校验。普通图片不够剩余预算时延后到下一组。按键仍由「照片」处理，实际顺序还取决于临时视图的排序方式。
 
 试用和翻组可从普通图开始，打开前核实该扩展名的默认处理程序。未核实时只定位。普通图片的系统关联保持不变。首次识别照片窗口时，若前台仍为本次启动的资源管理器，最多再等 2.5 秒。只有「照片」接管前台且原有单标签等检查都通过时才尝试最小化。
+
+### 10. RC 3 后台相册
+
+[QuietAlbum.cs](../Source/QuietAlbum.cs) 在主 STA 线程创建一个不显示的父窗体，并在其中初始化 IExplorerBrowser。浏览目标是本次内存卷的目录。最多轮询 5 秒，使用 IFolderView2 枚举项目，对比全部文件路径，再按实际索引选择起始图。再次检查唯一选择的完整路径以及微软「照片」默认关联。只提交一次 open 请求。后台路径不会调用 SHOpenFolderAndSelectItems、启动独立资源管理器或控制用户窗口。
+
+程序保留内部视图直到本次预览退出，先销毁视图再释放内存卷。Shell 接受打开请求不保证「照片」会提供相邻文件导航，须实机测试。右键连续浏览使用 RC 2 的独立窗口实现。两种模式的托盘翻组分别使用 --quiet-prev/next 和 --browse-prev/next。
+
+- [IExplorerBrowser::Initialize](https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-iexplorerbrowser-initialize)
+- [IExplorerBrowser::GetCurrentView](https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-iexplorerbrowser-getcurrentview)
+- [IFolderView2::InvokeVerbOnSelection](https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-ifolderview2-invokeverbonselection)

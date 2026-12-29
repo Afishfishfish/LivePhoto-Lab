@@ -10,8 +10,8 @@ using System.Security.Cryptography;
 [assembly: AssemblyTitle("LivePhoto Lab 2.0")]
 [assembly: AssemblyProduct("LivePhoto Lab 2.0")]
 [assembly: AssemblyDescription("LivePhoto Lab 2.0")]
-[assembly: AssemblyFileVersion("2.0.0.4")]
-[assembly: AssemblyVersion("2.0.0.4")]
+[assembly: AssemblyFileVersion("2.0.0.5")]
+[assembly: AssemblyVersion("2.0.0.5")]
 namespace LivePhotoLab {
 static class Motion {
     static readonly byte[] Prefix=Encoding.ASCII.GetBytes("http://ns.adobe.com/xap/1.0/\0");
@@ -196,14 +196,19 @@ static class Motion {
         Picture sample=CheckSample();
         using(var session=new RamSession()){
             Publish(session,sample);
-            string status=session.Probe("预检",true);
-            if(!status.EndsWith("独立读取 JPEG 像素成功",StringComparison.Ordinal))throw new IOException(status);
+            bool passed;
+            string status=session.Probe("预检",true,out passed);
+            if(!passed)throw new IOException(status);
         }
     }
     // The plain file argument is the existing Windows association, including Beta installs.
     internal static bool UseAlbum(string action,bool local,bool defaultPhotos){
-        if(action=="--browse"||action=="--folder"||action=="--browse-next"||action=="--browse-prev")return true;
+        if(action=="--quiet"||action=="--quiet-prev"||action=="--quiet-next"||
+           action=="--browse"||action=="--folder"||action=="--browse-next"||action=="--browse-prev")return true;
         return action==""&&local&&defaultPhotos;
+    }
+    internal static bool QuietRoute(string action){
+        return action==""||action=="--quiet"||action=="--quiet-prev"||action=="--quiet-next";
     }
     static bool CanReadNeighbors(string path){
         try{
@@ -216,10 +221,11 @@ static class Motion {
                 (File.GetAttributes(Path.GetDirectoryName(path))&skip)==0;
         }catch(Exception){return false;}
     }
-    static void Open(Picture image,string preferred,bool manual,string group,bool selectOnly,bool automatic,int direction){
+    static void Open(Picture image,string preferred,bool manual,string group,bool selectOnly,bool automatic,int direction,bool quiet){
         string route=manual?"manual":preferred;
-        using(var session=new RamSession()){
-            Album album=group==null?null:new Album();
+        using(var session=new RamSession())
+        using(var background=new QuietAlbum()){
+            Album album=group==null?null:new Album{Quiet=quiet};
             string path=null;
             if(album!=null){
                 try{path=album.Publish(session,group,image,direction);}
@@ -235,12 +241,14 @@ static class Motion {
             if(album==null)path=Publish(session,image);
             GC.Collect();
             if(album!=null&&(album.Paths.Count>1||selectOnly||Album.IsStill(group))){
-                if(!ExplorerAlbum.Open(album,selectOnly))
+                if(quiet)background.Open(album);
+                else if(!ExplorerAlbum.Open(album,selectOnly))
                     MessageBox.Show("已在资源管理器选中内存相册中的起始照片。\n请在该文件夹双击选中的图片。若该格式默认应用不同，请右键选择「打开方式 → 照片」。\n只打开一张，再在照片里使用左右键。",Title);
             }else if(!Launch(path,route)){
                 if(route=="manual")throw new RamError("无法启动资源管理器。");
                 route=Other(route);
                 if(!Launch(path,route)){
+                    if(quiet)throw new RamError("微软「照片」未接受请求，请改用右键连续浏览。");
                     route="manual";PhotoShell.Open(path,route);
                 }
             }
@@ -258,8 +266,8 @@ static class Motion {
             (args.Length==0&&String.Equals(Path.GetFileName(Application.ExecutablePath),"Setup20.exe",StringComparison.OrdinalIgnoreCase));
         if(setup){
             int rc=Install.Run("--setup");
-            if(rc!=24&&rc!=25)return rc;
-            arg=rc==25?"--folder":"--browse";args=new[]{arg};
+            if(rc!=24&&rc!=25&&rc!=26)return rc;
+            arg=rc==24?"--quiet":rc==25?"--folder":"--browse";args=new[]{arg};
         }
         if(args.Length==1&&arg=="--verify"){
             try{CheckSample();ThumbnailSetup.Payload();return 0;}catch{return 2;}
@@ -286,8 +294,9 @@ static class Motion {
             string preferred=PhotoShell.Preferred();
             bool automatic=index==0;
             bool grouped=UseAlbum(automatic?"":arg,automatic&&CanReadNeighbors(file),preferred=="default");
-            int direction=arg=="--browse-next"?1:arg=="--browse-prev"?-1:0;
-            Open(image,preferred,manual,grouped?file:null,arg=="--folder",automatic,direction);
+            int direction=(arg=="--browse-next"||arg=="--quiet-next")?1:
+                (arg=="--browse-prev"||arg=="--quiet-prev")?-1:0;
+            Open(image,preferred,manual,grouped?file:null,arg=="--folder",automatic,direction,QuietRoute(automatic?"":arg));
             return 0;
         }catch(OperationCanceledException){Log("用户结束测试");return 0;}
         catch(Exception ex){

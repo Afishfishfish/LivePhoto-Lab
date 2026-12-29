@@ -60,6 +60,15 @@ class Checks(unittest.TestCase):
     def test_preflight_reference(self):
         self.assertIn(CASES["Source/Sample.livp"], (SRC / "Motion.cs").read_text("utf-8-sig"))
 
+    def test_preflight_status(self):
+        ram=(SRC/"RamSession.cs").read_text("utf-8-sig")
+        app=(SRC/"Motion.cs").read_text("utf-8-sig")
+        self.assertIn('session.Probe("预检",true,out passed)',app)
+        self.assertIn('if(!passed)throw new IOException(status)',app)
+        self.assertNotIn('status.EndsWith(',app)
+        self.assertLess(ram.index("passed=false;"),ram.index("passed=!pixels;"))
+        self.assertLess(ram.index("pic.CopyPixels("),ram.index("passed=true;"))
+
     def test_compilers(self):
         for script in [*ROOT.glob("*.cmd"), ROOT / "tools/build.cmd"]:
             text = script.read_text("ascii")
@@ -118,6 +127,34 @@ class Checks(unittest.TestCase):
         self.assertIn('browse&&Album.IsStill(file)',motion)
         self.assertIn('PhotoShell.IsDefault(Path.GetExtension(path))',view)
         self.assertEqual((ROOT/'examples/LIVE.heic').read_bytes()[4:12],b'ftypheic')
+
+    def test_private_shell_view(self):
+        private=(SRC/"QuietAlbum.cs").read_text("utf-8-sig")
+        app=(SRC/"Motion.cs").read_text("utf-8-sig")
+        group=(SRC/"Album.cs").read_text("utf-8-sig")
+        self.assertIn('if(quiet)background.Open(album);',app)
+        self.assertIn('else if(!ExplorerAlbum.Open(album,selectOnly))',app)
+        self.assertEqual(private.count('view.InvokeVerbOnSelection("open")'),1)
+        for verb in ('SHOpenFolderAndSelectItems','Process.Start','owner.Show','ShowWindow','SendKeys','PhotoShell.Open','ExplorerAlbum.Open'):
+            self.assertNotIn(verb,private)
+        for guard in ('total==1','FilePath(chosen)','pending.Remove','PhotoShell.IsDefault','browser.Destroy()'):
+            self.assertIn(guard,private)
+        for option in ('--quiet-prev','--quiet-next','--browse-prev','--browse-next'):
+            self.assertIn(option,app)
+            self.assertIn(option,group)
+        self.assertIn('rc==24?"--quiet":rc==25?"--folder":"--browse"',app)
+
+    def test_shell_com_layout(self):
+        private=(SRC/"QuietAlbum.cs").read_text("utf-8-sig")
+        # Offsets from shobjidl_core.h including IUnknown at 0..2.
+        slots={'IBrowser':{'Initialize':3,'Destroy':4,'SetOptions':11,'BrowseToIDList':13,'GetCurrentView':17},
+               'IView':{'ItemCount':7,'SelectItem':15,'GetItem':29,'GetSelection':32,'InvokeVerbOnSelection':34},
+               'IItem':{'GetDisplayName':5},'ISelection':{'GetCount':7,'GetItemAt':8}}
+        for interface,layout in slots.items():
+            body=private.split('interface '+interface+' {',1)[1].split('}',1)[0]
+            methods=re.findall(r'(?:int|void)\s+(\w+)\(',body)
+            for name,slot in layout.items():
+                self.assertEqual(3+methods.index(name),slot,name)
 
     def test_native_album(self):
         view=(SRC/"ExplorerAlbum.cs").read_text("utf-8-sig")

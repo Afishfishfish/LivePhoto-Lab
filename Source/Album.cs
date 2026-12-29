@@ -14,6 +14,7 @@ internal sealed class Album {
     internal string Previous, Next, Selected;
     internal ExplorerAlbum Presenter;
     internal int Skipped;
+    internal bool Quiet;
 
     internal const string Filter="照片和实况|*.livp;*.jpg;*.jpeg;*.jpe;*.heic;*.heif;*.png;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.avif";
     internal static bool IsLivp(string file){
@@ -138,8 +139,8 @@ internal sealed class Album {
         });
     }
     internal void Populate(ContextMenuStrip menu){
-        if(Previous!=null)Add(menu,"打开上一组",delegate{StartPage(Previous,"--browse-prev");});
-        if(Next!=null)Add(menu,"打开下一组",delegate{StartPage(Next,"--browse-next");});
+        if(Previous!=null)Add(menu,"打开上一组",delegate{StartPage(Previous,Quiet?"--quiet-prev":"--browse-prev");});
+        if(Next!=null)Add(menu,"打开下一组",delegate{StartPage(Next,Quiet?"--quiet-next":"--browse-next");});
         if(Skipped>0)menu.Items.Add("未能读取 "+Skipped+" 张相邻照片").Enabled=false;
         menu.Items.Add(new ToolStripSeparator());
     }
