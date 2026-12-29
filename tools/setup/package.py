@@ -11,8 +11,8 @@ here=Path(__file__).resolve().parent
 root=here.parents[1]
 build=root/'build'
 sp.run([sys.executable,str(here/'build.py')],check=True)
-app=build/'LivePhotoLab-2.0-rc3-x64.exe'
-dest=build/'LivePhoto-Lab-v2.0.0-rc.3-Windows-x64.zip'
+app=build/'LivePhotoLab-2.0.0-x64.exe'
+dest=build/'LivePhoto-Lab-v2.0.0-Windows-x64.zip'
 
 def add(archive,name,data):
     item=zipfile.ZipInfo(name,(2026,12,29,0,0,0))
@@ -69,4 +69,6 @@ with zipfile.ZipFile(dest) as z:
             with zipfile.ZipFile(io.BytesIO(z.read(name))) as photo:
                 assert photo.testzip() is None and set(photo.namelist())=={'Live.jpg','Live.mov'}
                 assert photo.read('Live.mov')[4:12]==b'ftypqt  '
-print(dest,hashlib.sha256(dest.read_bytes()).hexdigest())
+digest=hashlib.sha256(dest.read_bytes()).hexdigest()
+dest.with_suffix('.zip.sha256').write_bytes((digest+'  '+dest.name+'\n').encode('ascii'))
+print(dest,digest)

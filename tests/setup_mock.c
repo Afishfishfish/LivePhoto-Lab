@@ -51,17 +51,21 @@ int CreateProcessW(const W*exe,W*line,H a,H b,int inherit,D flags,H env,const W*
     }else{
         assert(!inherit&&contains(exe,expect)&&contains(line,mode==1?L"\" --verify":L"\" --setup"));
     }
+    if((mode==6&&launches==2)||mode==7)return 0;
     pi->proc=pi->thread=(H)1;
     return 1;
 }
 D WaitForSingleObject(H h,D ms){return 0;}
-int GetExitCodeProcess(H h,D *code){*code=mode==2?1:0;return 1;}
+int GetExitCodeProcess(H h,D *code){*code=mode==2||(mode==5&&launches==2)?1:0;return 1;}
 int CoCreateGuid(void*p){for(int i=0;i<16;i++)((unsigned char*)p)[i]=i;return 0;}
 int MessageBoxW(H h,const W*msg,const W*title,D flags){alerts++;return 1;}
 void ExitProcess(D status){
     if(mode<2)assert(!status&&launches==2&&writes==INPUT_COUNT&&deleted==INPUT_COUNT+2&&removed==1&&!alerts);
     else{
-        assert(status&&alerts==1&&!removed);
+        assert(status&&alerts==(mode==5?0:1)&&removed==(mode==4||mode==5));
+        if(mode==5)assert(launches==2&&deleted==INPUT_COUNT+2);
+        if(mode==6)assert(launches==2);
+        if(mode==7)assert(launches==1);
         if(mode==2)assert(launches==1&&deleted==INPUT_COUNT+1);
         if(mode==3)assert(!writes&&!launches&&!deleted);
         if(mode==4)assert(writes==1&&!launches);

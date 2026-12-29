@@ -19,7 +19,7 @@ D WaitForSingleObject(H,D);
 int GetExitCodeProcess(H,D*),CoCreateGuid(void*),MessageBoxW(H,const W*,const W*,D);
 void ExitProcess(D) __attribute__((noreturn));
 #define BAD ((H)-1)
-#define TITLE L"LivePhoto Lab 2.0   /   RC 3"
+#define TITLE L"LivePhoto Lab 2.0.0   /   x64"
 #include "payload.h"
 
 static W dir[512]={1},fw[512]={1},compiler[512]={1},comp[512]={1},file[512]={1},cmd[4096]={1},logpath[512]={1},app[512]={1};
@@ -70,11 +70,12 @@ static int save(const W *name,const void *data,D length){
     int ok=WriteFile(h,data,length,&count,0)&&count==length;
     CloseHandle(h);return ok;
 }
-static int launch(W *exe,H log){
+static int launch(W *exe,H log,int *started){
     Startup si={0}; Process pi; D code=1;
     si.size=sizeof(si);
     if(log){si.flags=0x100;si.out=si.err=log;}
     if(!CreateProcessW(exe,cmd,0,0,!!log,log?0x08000000:0,0,dir,&si,&pi))return 0;
+    *started=1;
     CloseHandle(pi.thread);
     if(WaitForSingleObject(pi.proc,~0u)==0)GetExitCodeProcess(pi.proc,&code);
     CloseHandle(pi.proc);
@@ -95,19 +96,32 @@ void start(void){
     path(app,dir,L"\\Setup20.exe");path(logpath,dir,L"\\Build20.txt");
     Security sa={sizeof(sa),0,1};
     H log=CreateFileW(logpath,0x40000000,1,&sa,1,128,0);
-    int ok=log!=BAD&&unpack();
-    if(ok)ok=launch(compiler,log);
+    int started=0;
+    int extracted=log!=BAD&&unpack();
+    int ok=extracted&&launch(compiler,log,&started);
+    int built=ok;
     if(log!=BAD)CloseHandle(log);
     if(ok){
         path(cmd,L"\"",app);add(test?L"\" --verify":L"\" --setup");
-        ok=launch(app,0);
+        started=0;
+        ok=launch(app,0,&started);
     }
     clean_inputs();
     DeleteFileW(app);
-    if(ok){DeleteFileW(logpath);RemoveDirectoryW(dir);}
-    else if(!test){
-        path(cmd,L"无法完成编译或启动。请检查生成的日志文件：\n\n",logpath);
-        MessageBoxW(0,cmd,TITLE,16);
+    if(ok||!extracted||(built&&started)){
+        if(log!=BAD)DeleteFileW(logpath);
+        RemoveDirectoryW(dir);
+    }
+    // The managed application reports its own preview errors. Avoid a second,
+    // misleading compilation dialog on a non-zero exit from an already launched app.
+    if(!ok&&!test&&!(built&&started)){
+        if(!extracted)MessageBoxW(0,L"无法写入临时安装文件。请检查临时目录权限和可用空间。",TITLE,16);
+        else if(built)MessageBoxW(0,L"已完成编译，但无法启动安装面板。请检查 Windows 应用运行限制。",TITLE,16);
+        else if(!started)MessageBoxW(0,L"无法启动 .NET Framework 编译器。请检查 Windows 组件。",TITLE,16);
+        else{
+            path(cmd,L"编译未通过。请检查下列日志文件。\n\n",logpath);
+            MessageBoxW(0,cmd,TITLE,16);
+        }
     }
     ExitProcess(ok?0:3);
 }

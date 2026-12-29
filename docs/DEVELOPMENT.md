@@ -44,10 +44,10 @@ python3 tools/setup/build.py
 python3 tools/setup/package.py
 ```
 
-引导程序的 Windows API 模拟测试覆盖直接编译、GAC 回退、编译失败、缺失编译器和写入失败。生成的 Windows 压缩包还包含三张有编号的无声 H.264 合成样片和 Mixed 混排测试组。可从 Windows PowerShell 测试 EXE 的离线编译路径，全程不安装。退出码 0 表示成功。
+引导程序的 Windows API 模拟测试覆盖直接编译、GAC 回退、编译失败、缺失编译器、写入失败、试用返回错误、安装面板启动失败和编译器启动失败。生成的 Windows 压缩包还包含三张有编号的无声 H.264 合成样片和 Mixed 混排测试组。可从 Windows PowerShell 测试 EXE 的离线编译路径，全程不安装。退出码 0 表示成功。
 
 ```powershell
-$p = Start-Process .\LivePhotoLab-2.0-rc3-x64.exe -ArgumentList '--verify' -Wait -PassThru
+$p = Start-Process .\LivePhotoLab-2.0.0-x64.exe -ArgumentList '--verify' -Wait -PassThru
 $p.ExitCode
 ```
 
@@ -70,12 +70,14 @@ build/mock examples/LIVE-H264.livp Source/Sample.livp
 2. 安装主程序，确认 Windows 只提示选择 LIVP 的默认程序。运行 02-Check.cmd。
 3. 对两份样片各播放三次，等待画面返回封面。HEVC 样片需要本机解码支持。再测试中文路径、空格、只读文件和两个并行窗口。
 4. 关闭其中一张，约 12 秒后确认另一张仍可读取。检查原文件摘要和目录，确保未写出媒体副本。
-5. 从 RC 2 更新，检查右键单张入口和原关联。直接双击第二张测试卡连续浏览，分别测试无弹窗试用、兼容试用和手动定位。检查无弹窗模式启动时、翻组和退出后均没有额外的 View 窗口，确认在同一窗口切换，记录左右键、重播和关闭后的结果。确认原有的多标签窗口保持不变。用 Mixed 测试从 02 左切 JPG、右切 PNG 和 HEIC，再从普通图启动。测试超过 12 张时换组、损坏邻居、含空格和中文的路径。
+5. 从 RC 3 更新，检查右键单张入口和原关联。直接双击第二张测试卡连续浏览，分别测试无弹窗试用、兼容试用和手动定位。检查无弹窗模式启动时、翻组和退出后均没有额外的 View 窗口，确认在同一窗口切换，记录左右键、重播和关闭后的结果。确认原有的多标签窗口保持不变。用 Mixed 测试从 02 左切 JPG、右切 PNG 和 HEIC，再从普通图启动。测试超过 12 张时换组、损坏邻居、含空格和中文的路径。
 6. 选定空目录提取原件两次，比对字节和编号。重新运行安装器测试修复。分别测试已有与无缩略图环境，检查取消授权和可选组件独立移除。
 7. 试验卸载并确认其他程序注册、旧缩略图组件及原图都保留。Windows 可能需要重新选择默认打开方式。
 
 ## 发布
 
-使用 `python tools/package.py` 生成可解压安装的源码 ZIP 和 SHA-256 文件。打包器按白名单取文件，不收集调试日志或个人照片。提交版本前在干净的 Windows 账户检查实际安装、回放和卸载。不要声称未经实测的系统已受支持。
+产品版本 2.0.0 的内部文件版本是 2.0.0.6，顺序高于 RC 3 的 2.0.0.5。保持 Photos20、默认应用名称与安装记录格式不变。
+
+运行 python tools/setup/package.py 生成 Windows x64 主安装包与 .sha256 校验文件。发布说明见 [v2.0.0](RELEASE-v2.0.0.md)。使用 python tools/package.py 生成备用 CMD 源码安装包和校验文件。打包器按白名单取文件，不收集调试日志或个人照片。提交版本前在干净的 Windows 账户检查实际安装、回放和卸载。不要声称未经实测的系统已受支持。
 
 仓库中的 `Source/Sample.livp` 是预检摘要的输入。不要随意重新压缩、转码或替换。需要更新时，在专用的空目录中使用 [make-media.sh](../tools/make-media.sh) 生成无声测试素材，再明确更新内嵌样片、摘要、文档与测试。脚本使用 FFmpeg、libx264、libx265 和 DejaVu 字体，输出为 Demo.jpg、Demo.mov 和 HEVC.mov，会覆盖当前目录同名文件。不同编码器版本生成的字节可能不同。

@@ -138,7 +138,12 @@ internal static partial class Install {
         File.Copy(Application.ExecutablePath,staged,false);
         try{
             if(Hash(staged)!=next||Hash(Exe)!=previous)throw new IOException("安装文件已改变。");
-            File.Replace(staged,Exe,backup);
+            try{File.Replace(staged,Exe,backup);}
+            catch(IOException e){
+                if((e.HResult&65535)==32||(e.HResult&65535)==33)
+                    throw new IOException("旧版文件仍被占用。请关闭所有预览，等待约 15 秒后再试。",e);
+                throw;
+            }
             try{
                 using(var k=Registry.CurrentUser.OpenSubKey(State,true))k.SetValue("Hash",next);
                 CheckInstalled();
@@ -170,10 +175,31 @@ internal static partial class Install {
         try{ReplaceValue(Menu+@"\command",upgrade?Command:SingleCommand,upgrade?SingleCommand:Command);}
         catch{ReplaceValue(Menu,newTitle,oldTitle);throw;}
     }
+    // Check only this user's installed executable. Never terminate another session.
+    static void RequireIdle(){
+        int self;
+        using(var own=Process.GetCurrentProcess())self=own.Id;
+        var running=Process.GetProcessesByName("LivePhotoLab2");
+        try{
+            foreach(var proc in running){
+                if(proc.Id==self)continue;
+                try{
+                    if(proc.HasExited||!Same(proc.MainModule.FileName,Exe))continue;
+                }catch(InvalidOperationException){continue;}
+                catch(System.ComponentModel.Win32Exception e){
+                    // A process in a different Windows session can be inaccessible.
+                    if(e.NativeErrorCode==5||e.NativeErrorCode==299)continue;
+                    throw;
+                }
+                throw new IOException("仍有本版预览正在运行。请关闭对应的照片，等待约 15 秒，或在托盘释放本次预览后再试。");
+            }
+        }finally{foreach(var proc in running)proc.Dispose();}
+    }
     static void Apply(){
         Paths();
         if(Owned()){
             CheckInstalled();
+            RequireIdle();
             string previous=Hash(Exe),next=Hash(Application.ExecutablePath);
             var records=Fields(previous);
             bool migrate=BetaMenu();
@@ -234,14 +260,7 @@ internal static partial class Install {
         string q="卸载当前用户的 LivePhoto Lab 2.0？\n\n保留原始照片、旧版、已有缩略图和 WinFsp。";
         if(Current())q+="\n\n当前 .livp 默认应用是本版。卸载后可能需要重新选择打开方式。";
         if(MessageBox.Show(q,Title,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return 1;
-        foreach(var proc in Process.GetProcessesByName("LivePhotoLab2")){
-            using(proc){
-                if(proc.Id==Process.GetCurrentProcess().Id)continue;
-                try{if(proc.HasExited||!Same(proc.MainModule.FileName,Exe))continue;}
-                catch(InvalidOperationException){continue;}
-                throw new IOException("请关闭由本版打开的照片，等待约 15 秒后再卸载。");
-            }
-        }
+        RequireIdle();
         if(ThumbnailSetup.Owned()){
             var choice=MessageBox.Show("是否同时移除 v2 安装的整机缩略图组件？这会影响其他用户。\n选「否」可保留，以后可用安装器单独移除。",Title,
                 MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2);
@@ -278,8 +297,8 @@ internal static partial class Install {
     static int Check(){
         bool ok=true;
         var report=new StringBuilder();
-        report.AppendLine(Title+"  /  x64="+Environment.Is64BitProcess);
-        try{CheckInstalled();report.AppendLine("安装文件和记录    正常");}
+        report.AppendLine(Title+"  /  安装器 "+typeof(Install).Assembly.GetName().Version+"  /  x64="+Environment.Is64BitProcess);
+        try{CheckInstalled();report.AppendLine("安装文件和记录    正常    "+FileVersionInfo.GetVersionInfo(Exe).FileVersion);}
         catch(Exception ex){ok=false;report.AppendLine("安装检查    "+ex.Message);}
         report.AppendLine("打开命令    "+(Object.Equals(Get(Prog+@"\shell\open\command",""),Command)?"正常":"未匹配"));
         report.AppendLine("微软照片 JPG 入口    "+(PhotoShell.Available()?"可用":"未识别"));

@@ -5,7 +5,7 @@ import subprocess as sp
 import re, os, hashlib, json, tempfile, struct, shutil
 here=Path(__file__).resolve().parent
 root=here.parents[1]
-dest=root/'build'/'LivePhotoLab-2.0-rc3-x64.exe'
+dest=root/'build'/'LivePhotoLab-2.0.0-x64.exe'
 temp=tempfile.TemporaryDirectory(prefix="livp-setup-")
 os.chdir(temp.name)
 def run(*args):sp.run(args,check=True)
@@ -64,7 +64,7 @@ c+='\nstatic void clean_inputs(void){\n'+''.join('path(file,dir,'+wide('\\'+p.na
 Path('setup.c').write_text(c)
 run('gcc','-std=gnu17','-O2','-Wall','-fshort-wchar','-I.',f'-DINPUT_COUNT={len(inputs)}',
     str(root/'tests/setup_mock.c'),'-o','simulation')
-for case in range(5):run('./simulation',str(case))
+for case in range(8):run('./simulation',str(case))
 run('gcc',*'-std=gnu17 -Wall -Werror -fshort-wchar -Os -mabi=ms -mno-red-zone -maccumulate-outgoing-args -mno-sse -mno-mmx -fno-shrink-wrap -fno-builtin -ffreestanding -fno-stack-protector -fno-ident -fPIC -fvisibility=hidden -S'.split(),'setup.c','-o','code.s')
 a=Path('code.s').read_text()
 a=re.sub(r'(?m)^\s*\.(?:file|type|size|local|hidden|cfi_\w+|section\s+.note).*$', '',a)

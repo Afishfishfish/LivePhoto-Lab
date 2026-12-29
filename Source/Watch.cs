@@ -108,7 +108,12 @@ internal sealed class PhotoWatch:ApplicationContext {
     }
     void Tick(){
         if(stopping||busy)return;
-        if(!session.Alive){Finish("内存卷进程意外退出");return;}
+        if(!session.Alive){
+            Finish("内存卷进程意外退出");
+            MessageBox.Show("本次内存卷已提前退出。请关闭失效的预览，检查 WinFsp 后重新打开原件。",
+                "LivePhoto Lab 2.0",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            return;
+        }
         long now=age.ElapsedMilliseconds;
         bool match=Locate();
         if(timer.Interval<1000&&(match||now>12000))timer.Interval=1000;

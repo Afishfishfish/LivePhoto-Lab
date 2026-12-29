@@ -1,24 +1,52 @@
-# LivePhoto Lab 2.0 RC 3
+# LivePhoto Lab 2.0.0
 
-[简体中文](README.md) · [MIT](LICENSE)
+**Double-click a .livp file to play a Live Photo in Microsoft Photos on Windows 11.** Browse nearby JPEG, PNG, HEIC and LIVP photos in one window using the arrow keys.
 
-Open ZIP-based LIVP photos in Microsoft Photos on Windows 11 x64. The app builds a temporary Motion Photo JPEG on a WinFsp memory volume and opens it through the Windows file association. The source stays read-only. The original movie and its audio are passed through unchanged.
+[Download for Windows x64](https://github.com/Afishfishfish/LivePhoto-Lab/releases/download/v2.0.0/LivePhoto-Lab-v2.0.0-Windows-x64.zip) · [简体中文](README.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-![Synthetic three-second demo](docs/media/live.webp)
+![Synthetic Live Photo with a white dot moving across a gradient](docs/media/live.webp)
 
-RC 3 mixes LIVP with nearby JPEG, HEIC, HEIF, PNG, WebP, GIF, BMP, TIFF and AVIF files in natural filename order. Ordinary pictures keep their bytes and extensions, up to 128 MiB each. System decoder support is required. Preview names include the original stem (shortened if needed), an index and a session token. Existing photo associations stay unchanged. To start on a still, select it using the trial button.
+The [sample](examples/LIVE-H264.livp) uses synthetic media. The installer and menus are in Simplified Chinese.
 
-## Quick start
+## Install or upgrade
 
-1. Install Microsoft Photos and [WinFsp](https://winfsp.dev/rel/) with **Developer** selected for MEMFS. Check that your machine can decode the source media.
-2. Extract the Windows test ZIP and double-click LivePhotoLab-2.0-rc3-x64.exe. For a source checkout, run `01-Install.cmd` as your regular Windows user. It uses the local .NET Framework compiler and runs an in-memory sample check.
-3. Set the **.livp** default to **LivePhoto Lab 2.0**. Leave JPEG associations unchanged.
-4. In the Windows ZIP, test Mixed/02.livp between 01.jpg and 03.png, followed by 04.heic. Double-click [the H.264 sample](examples/LIVE-H264.livp) and try the motion control three times. The source of the clip is synthetic. Application dialogs are in Simplified Chinese.
+1. Use Windows 11 x64 with Microsoft Photos. Install [WinFsp](https://winfsp.dev/rel/) with **Developer** selected for MEMFS x64. If MEMFS already works, keep your existing installation. HEIC and HEVC require system decoder support.
+2. On the [Releases page](https://github.com/Afishfishfish/LivePhoto-Lab/releases), download **LivePhoto-Lab-v2.0.0-Windows-x64.zip** and check the SHA-256. Extract it and run **LivePhotoLab-2.0.0-x64.exe**. The unsigned launcher uses the local 64-bit .NET Framework compiler.
+3. Select **无弹窗试用** to try the background album without changing file associations. Pick **Mixed/02.livp**. Press Left for 01.jpg, Right to return to 02, play the motion, then advance to 03.png and 04.heic. No extra Explorer window should appear.
+4. Close previews, wait about 15 seconds and reopen the installer. Choose **安装 2.0** for a new install or **更新或修复 2.0** for a 2.0 beta or RC. The per-user installation at %LOCALAPPDATA%\LivePhotoLab\Photos20 can coexist with 1.6.
+5. Set the **.livp** default app to **LivePhoto Lab 2.0**. Automatic group browsing requires Microsoft Photos as the JPEG default. The installer leaves ordinary photo associations unchanged.
+6. Optional Explorer thumbnails require administrator approval. Choose **安装缩略图** to install the machine-wide handler. Existing handlers are preserved.
 
-The Photos window displays a temporary file. Save edits outside the mounted directory. The program does not intentionally persist a media copy, but Windows and Photos may use paging, history and caches. Windows HEIC decoding may be required. The original JPEG image data is reused where possible. Other supported stills are rendered to JPEG. The optional [Explorer thumbnail handler](extras/thumbnail/README.md) requires a separate, machine-wide installation with administrator consent. Existing thumbnail registrations are preserved.
+## Browse and extract
 
-Right-click a LIVP under Show more options to browse a group or export its original picture and/or video. The left trial button and normal double-click use a private, non-visible Shell view. Only the selected image is invoked after checking the page and the default handler. Test navigation before upgrading. The middle button and the explicit group context menu retain the RC 2 Explorer window. The right trial button selects the preview for a manual double-click. Microsoft Photos handles subsequent navigation. No key polling or per-arrow file launches are used. The group target is 12 images and 128 MiB of published previews. Large selected items open alone. Double-clicking a local LIVP groups adjacent files by default when the JPEG association is verified as Microsoft Photos. Choose the single-item context menu to skip nearby files. Automatic grouping skips network paths and falls back to one image when the directory cannot be listed. In compatibility mode, after Photos comes to the foreground, the app may minimize a newly created dedicated Explorer window. It never closes that window. The unsigned release candidate uses a separate per-user folder and can coexist with 1.6. Windows integration needs testing.
+| Action | Behavior |
+| --- | --- |
+| Double-click a local LIVP | Open the selected preview from a private Shell view. Photos handles navigation |
+| Right-click the tray icon | Find the current item, switch groups or release the current memory volume |
+| Right-click a LIVP → Show more options → 仅播放这一张 · 2.0 | Open one file without reading neighbors |
+| 连续浏览同目录实况 · 2.0 | Use the compatibility route through a visible Explorer window if arrows do not work |
+| 提取原图和视频… | Save the original image, video or both to a chosen folder. Conflicts receive numbered names |
 
-Run `02-Check.cmd` for diagnostics or `03-Uninstall.cmd` after closing previews. For a standalone build, run `tools\build.cmd test` or open [LivePhotoLab.csproj](LivePhotoLab.csproj) with the .NET Framework 4.8 targeting pack. Run `python tests/verify.py` for portable checks. Do not share private media or identifiable logs in issues.
+To start with an ordinary still, select it from the left trial button. Double-clicking the original still uses its usual app. If the selected extension has a different default, use **仅定位，由我双击** and choose Open with → Photos.
 
-[License](LICENSE) · [Dependencies](NOTICE.md) · [Privacy](SECURITY.md)
+Groups use natural filename order, up to 12 files and a target of 128 MiB of published previews. A large selected Live Photo can open alone. Decoding and parallel sessions use additional memory. The tray menu starts another group in a separate session. The app does not recurse into subfolders. Automatic grouping skips network paths. Hidden, offline, system and reparse-point neighbors are excluded. Final navigation depends on Photos and its supported formats.
+
+## Media and privacy
+
+For a ZIP-based LIVP, the tool selects the largest eligible cover and movie, then packages a Motion Photo JPEG on a WinFsp memory volume. It reuses JPEG image data when possible, converts other supported covers for preview, and keeps the movie and audio bytes unchanged. Standalone stills retain their original bytes. Previews use a sequence number, a shortened source stem if necessary and a session marker. Originals stay read-only. No previews are saved beside them.
+
+> [!IMPORTANT]
+> Save edits outside the temporary volume. It is released about 12 seconds after the matching window disappears, after 3 minutes continuously hidden, or after 10 minutes without a match. Windows and Photos may retain history, paging data or caches.
+
+- LIVP limits are 256 MiB, 128 archive entries, a 48 MiB JPEG, PNG, HEIC or HEIF cover and a 192 MiB MOV, MP4 or M4V video.
+- Standalone JPEG, HEIC, HEIF, PNG, WebP, GIF, BMP, TIFF and AVIF files are limited to 128 MiB each. Actual playback and display depend on the system codecs and Photos version.
+
+## Diagnostics, removal and development
+
+Choose **自检** for diagnostics or **兼容试用** to test the Explorer route. Close previews and wait about 15 seconds before uninstalling from the panel or Windows Installed apps. Removing 2.0 leaves WinFsp and 1.6 installed.
+
+Run **01-Install.cmd** from a source checkout, **02-Check.cmd** for a report and **03-Uninstall.cmd** to remove. On Windows, **tools\build.cmd test** compiles the app and runs offline C# tests. The [Visual Studio project](LivePhotoLab.csproj) targets .NET Framework 4.8. Run **python tests/verify.py** for portable checks.
+
+[Development](docs/DEVELOPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Privacy](SECURITY.md)
+
+LivePhoto Lab is independent of Microsoft and leaves the Photos installation intact. The project uses the [MIT license](LICENSE). See [NOTICE.md](NOTICE.md) for external dependencies.

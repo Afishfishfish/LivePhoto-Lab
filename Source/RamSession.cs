@@ -165,6 +165,8 @@ internal sealed class RamSession:IDisposable {
         if(job!=IntPtr.Zero){CloseHandle(job);job=IntPtr.Zero;}
         if(child!=null){
             try{Motion.Log(child.WaitForExit(4000)?"本次 MEMFS 进程已退出。":"仍在等待 MEMFS 结束。");}
+            catch(InvalidOperationException){Motion.Log("无法继续查询已结束的内存卷进程。");}
+            catch(System.ComponentModel.Win32Exception e){Motion.Log("等待内存卷退出失败 "+e.NativeErrorCode);}
             finally{child.Dispose();child=null;}
         }
         if(MountPoint!=null)Motion.Log("会话结束，挂载路径仍可访问="+Directory.Exists(MountPoint));

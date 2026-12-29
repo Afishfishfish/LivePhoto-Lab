@@ -50,7 +50,7 @@ internal static partial class Install {
         internal Dashboard(){
             SuspendLayout();
             AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-            Text="LivePhoto Lab  ·  2.0 RC 3";
+            Text="LivePhoto Lab  ·  2.0.0";
             ClientSize=new Size(612,608);
             Font=new Font("Microsoft YaHei UI",9.5f);
             BackColor=Color.FromArgb(245,249,249);
@@ -58,7 +58,7 @@ internal static partial class Install {
             MaximizeBox=false;MinimizeBox=true;
             Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Line(26,14,438,48,"LivePhoto Lab",ink,22,true);
-            Line(440,22,150,32,"2.0   /   RC  3",teal,11,true);
+            Line(440,22,150,32,"v2.0.0   /   x64",teal,11,true);
             Line(28,62,564,30,"双击 LIVP，按文件名混合浏览同目录的实况、JPG、HEIC 等照片。",ink,10,false);
             status=Line(28,104,558,32,"",teal,11,true);
             Line(28,137,558,28,Dir,Color.DimGray,9,false);
@@ -80,16 +80,17 @@ internal static partial class Install {
             Line(28,366,555,30,"JPG 默认用微软「照片」时启用。其他情况默认只读当前一张。",Color.DimGray,9,false);
             install=Item("安装 2.0",28,413,218,delegate{
                 if(!PhotoShell.Available())throw new IOException("未识别微软照片，请先确认可以用它打开 JPG。");
+                if(Owned())RequireIdle();
                 Motion.Preflight();Apply();Guide();
             },true);
             Item("重新检测",258,413,104,delegate{Scan();},false);
             Item("自检",374,413,96,delegate{if(Check()!=0)throw new IOException("自检未通过，请按报告处理后重试。");},false);
             remove=Item("卸载 2.0",482,413,100,delegate{if(Install.Remove()!=0)throw new OperationCanceledException("已取消卸载");},false);
-            action=Line(28,466,552,32,"安装前会实测内存卷。仅可选缩略图组件需要管理员权限。",teal,9,false);
+            action=Line(28,466,552,32,"可先试用。更新前请关闭所有预览，等待约 15 秒。",teal,9,false);
             var trial=new Button{Text="无弹窗试用",DialogResult=DialogResult.Retry,
                 FlatStyle=FlatStyle.Flat,BackColor=Color.White,ForeColor=teal};
             trial.SetBounds(28,509,176,40);Controls.Add(trial);
-            var compat=new Button{Text="兼容试用（RC 2）",DialogResult=DialogResult.Yes,
+            var compat=new Button{Text="兼容试用",DialogResult=DialogResult.Yes,
                 FlatStyle=FlatStyle.Flat,BackColor=Color.White,ForeColor=ink};
             compat.SetBounds(217,509,176,40);Controls.Add(compat);
             var locate=new Button{Text="仅定位，由我双击",DialogResult=DialogResult.Ignore,
@@ -101,6 +102,14 @@ internal static partial class Install {
         void Scan(){
             bool owned=Owned(),native=ThumbnailSetup.Owned(),other=Thumbnail();
             status.Text=owned?(Current()?"已安装  ·  已设为 LIVP 默认应用":"已安装  ·  尚未设为 LIVP 默认应用"):"尚未安装  ·  当前用户";
+            if(owned&&File.Exists(Exe)){
+                try{
+                    var version=FileVersionInfo.GetVersionInfo(Exe);
+                    bool currentBuild=version.FileMajorPart==2&&version.FileMinorPart==0&&
+                        version.FileBuildPart==0&&version.FilePrivatePart==6;
+                    status.Text+=currentBuild?"  ·  v2.0.0":"  ·  内部版本 "+version.FileVersion;
+                }catch(IOException){}catch(UnauthorizedAccessException){}catch(System.ComponentModel.Win32Exception){}
+            }
             install.Text=owned?"更新或修复 2.0":"安装 2.0";
             remove.Enabled=owned;defaults.Enabled=owned;
             try{RamSession.Locate();engine.Text="WinFsp     已检测到 MEMFS x64";}

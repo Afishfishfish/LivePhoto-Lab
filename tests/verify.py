@@ -178,6 +178,36 @@ class Checks(unittest.TestCase):
                     for key in ("UIAutomationClient.dll","UIAutomationTypes.dll"):
                         self.assertIn("/r:"+key,line)
 
+    def test_stable_upgrade(self):
+        setup=(SRC/"Install.cs").read_text("utf-8-sig")
+        motion=(SRC/"Motion.cs").read_text("utf-8-sig")
+        dashboard=(SRC/"Dashboard.cs").read_text("utf-8-sig")
+        self.assertIn('AssemblyInformationalVersion("2.0.0")',motion)
+        for attr in ('FileVersion','Version'):
+            version=re.search(r'Assembly'+attr+r'\("([0-9.]+)"\)',motion)[1]
+            self.assertEqual(tuple(map(int,version.split('.'))),(2,0,0,6))
+        self.assertIn('version.FilePrivatePart==6',dashboard)
+        self.assertIn('new Field(Uninst,"DisplayVersion","2.0.0")',setup)
+        self.assertIn('Same(proc.MainModule.FileName,Exe)',setup)
+        self.assertNotIn('.Kill()',setup)
+        self.assertIn('File.Replace(backup,Exe,null)',setup)
+        apply=setup[setup.index('    static void Apply()'):]
+        self.assertLess(apply.index('RequireIdle();'),apply.index('Update(previous,next)'))
+        self.assertIn('RequireIdle();',apply[apply.index('static int Remove()'):])
+
+    def test_release_links(self):
+        exe='LivePhotoLab-2.0.0-x64.exe'
+        asset='LivePhoto-Lab-v2.0.0-Windows-x64.zip'
+        for file in ('README.md','README.en.md','docs/RELEASE-v2.0.0.md','tools/setup/package.py'):
+            body=(ROOT/file).read_text()
+            self.assertIn(exe,body)
+            self.assertIn(asset,body)
+            self.assertNotIn('rc3-x64',body)
+            if file.endswith('.md'):
+                for link in re.findall(r'\]\(([^)]+)\)',body):
+                    if '://' not in link and not link.startswith('#'):
+                        self.assertTrue(((ROOT/file).parent/link).is_file(),link)
+
     def test_project_references(self):
         project = ET.parse(ROOT / "LivePhotoLab.csproj")
         includes = {e.attrib["Include"].replace("\\", "/") for e in project.iter()

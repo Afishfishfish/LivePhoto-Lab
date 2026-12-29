@@ -18,7 +18,7 @@ FILES = [
 
 def main():
     subprocess.run([sys.executable, str(ROOT / "tests/verify.py")], cwd=ROOT, check=True)
-    dest = ROOT / "build" / "LivePhoto-Lab-CMD-v2.0.0-rc.3-x64.zip"
+    dest = ROOT / "build" / "LivePhoto-Lab-CMD-v2.0.0-x64.zip"
     dest.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(dest, "w") as z:
         for rel in sorted(FILES):
@@ -28,7 +28,7 @@ def main():
             data = src.read_bytes()
             if src.suffix in (".cs", ".cmd", ".txt"):
                 data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-            entry = zipfile.ZipInfo("LivePhoto-Lab-2.0.0-rc.3/" + rel, (2026, 12, 29, 0, 0, 0))
+            entry = zipfile.ZipInfo("LivePhoto-Lab-2.0.0/" + rel, (2026, 12, 29, 0, 0, 0))
             entry.create_system = 3
             entry.external_attr = 0o100644 << 16
             z.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
