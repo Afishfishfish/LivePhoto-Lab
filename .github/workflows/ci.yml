@@ -14,6 +14,14 @@ jobs:
       - name: Compile the app and run offline C# tests
         shell: cmd
         run: call tools\build.cmd test
+      - name: Verify embedded resources and prepare Windows setup
+        shell: pwsh
+        run: |
+          $app = Start-Process .\build\LivePhotoLab2.exe -ArgumentList '--verify' -Wait -PassThru
+          if ($app.ExitCode) { throw 'Embedded resource check failed' }
+          New-Item -ItemType Directory build\Windows-x64
+          Copy-Item build\LivePhotoLab2.exe build\Windows-x64\Setup20.exe
+          Copy-Item LICENSE,NOTICE.md,README.txt build\Windows-x64
       - name: Check Visual Studio project
         shell: pwsh
         run: |
@@ -22,6 +30,10 @@ jobs:
           if (!$msbuild) { throw 'MSBuild missing' }
           & $msbuild LivePhotoLab.csproj /t:Rebuild /p:Configuration=Release /p:Platform=x64
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LivePhotoLab-managed-setup-x64
+          path: build/Windows-x64
   portable:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -30,7 +42,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tests/verify.py
-      - name: Exercise the historical thumbnail implementation with mock interfaces
+      - name: Exercise the thumbnail implementation with mock interfaces
         run: |
           mkdir -p build
           gcc -std=gnu17 -O2 tests/thumbnail_mock.c -o build/mock

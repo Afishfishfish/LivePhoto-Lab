@@ -5,7 +5,7 @@
 ```mermaid
 flowchart TD
   A["双击 .livp"] --> B["读取 ZIP 中的封面和视频"]
-  B --> C["保留 JPEG 图像数据<br/>或生成 JPEG 封面"]
+  B --> C["准备 JPEG 封面"]
   C --> D["写入 XMP 并附加原视频"]
   D --> E["在 MEMFS 上核验并写入动态 JPG"]
   E --> F["Photos 打开本次预览"]
@@ -20,7 +20,7 @@ flowchart TD
 
 ### 2. 临时卷与文件打开
 
-[RamSession.cs](../Source/RamSession.cs) 为每张照片启动独立的 memfs-x64.exe 子进程，用 Job Object 约束子进程的生命周期。打开新文件后核对卷标识，确认后才写媒体字节。关闭写入句柄后重新打开预览并校验完整 SHA-256。无法核验时停止，不回退到磁盘缓存。
+[RamSession.cs](../Source/RamSession.cs) 为每次预览会话启动独立的 memfs-x64.exe 子进程，用 Job Object 约束子进程的生命周期。打开新文件后核对卷标识，确认后才写媒体字节。关闭写入句柄后重新打开预览并校验完整 SHA-256。无法核验时停止，不回退到磁盘缓存。
 
 [PhotoShell.cs](../Source/PhotoShell.cs) 核实默认 JPG 应用是不是微软「照片」。符合条件时用 ShellExecuteExW 执行文件的默认动作，否则尝试指定已验证的微软照片文件类。均失败时在资源管理器中选中预览。开发时同一张内存样片通过协议启动曾出现重播黑屏，手动打开成功。当前版本沿用实测通过的文件打开方式。尚未确定「照片」内部原因。
 
@@ -30,4 +30,18 @@ flowchart TD
 
 ### 4. 安装边界
 
-[Install.cs](../Source/Install.cs) 负责当前账户下的程序文件、应用能力、文件类型、打开菜单和卸载入口。它不会写入 Windows 的 UserChoice。安装目录为 `%LOCALAPPDATA%\LivePhotoLab\Photos16`，临时挂载点位于同级的 `Ram16` 下。预检使用内嵌合成样片，验证内存封装和回读，不模拟真人点击播放。
+[Install.cs](../Source/Install.cs) 负责当前账户下的程序文件、应用能力、文件类型、打开菜单和卸载入口。它不会写入 Windows 的 UserChoice。安装目录为 `%LOCALAPPDATA%\LivePhotoLab\Photos20`，临时挂载点位于同级的 `Ram20` 下。预检使用内嵌合成样片，验证内存封装和回读，不模拟真人点击播放。
+
+### 5. 连续浏览和原件输出
+
+[Album.cs](../Source/Album.cs) 按忽略大小写的文件名排序。相邻文件跳过隐藏、系统、重解析点及离线条目。文件数量以 12 为一页，优先保留选中的文件和相邻条目，无法读取的邻居会跳过。发布总量超过 128 MiB 时收窄范围。该值只统计本组预览，不是进程峰值上限。每张都核验卷类型并回读校验。会话使用同一随机前缀和递增序号，按原名称提供托盘菜单。用户可显式打开另一组，新组使用独立会话。
+
+[Extract.cs](../Source/Extract.cs) 从外部 LIVP 文件名派生基本名称。先在用户选择的目录写入临时文件，再以不覆盖的方式更名。两项共用编号。若第二项写入中断，第一项仍然保留。
+
+### 6. 安装与升级
+
+主程序在 HKCU 单独注册 Photos20 和 LivePhotoLab2.exe。已有 1.6 安装不迁移。再次运行时检查安装记录、原程序摘要和卸载脚本，再补齐本版缺失值。对同一注册结构的更新，先核验暂存文件，通过 File.Replace 替换并保留备份。若替换后检查失败，尝试恢复旧程序和摘要。不同注册结构需另行迁移。不会写入 Windows Store 或卸载 AppX 包。
+
+[ThumbnailSetup.cs](../Source/ThumbnailSetup.cs) 仅在明确授权后负责整机操作。处理器放在 `%ProgramFiles%\LivePhotoLab-Thumb20`，登记 `HKLM\SOFTWARE\LivePhotoLab.Thumb20`。已注册处理器时不接管。卸载此组件时校验归属和 DLL 摘要。
+
+[setup.c](../tools/setup/setup.c) 是独立的 x64 引导程序，携带固定的源码和资源。用临时目录调用 Windows 自带编译器，启动安装面板，等待结束后清理已知文件。编译失败保留 Build20.txt，成功后不会保留安装器临时目录中的诊断记录。若需要保留报告，在源码目录运行 02-Check.cmd。

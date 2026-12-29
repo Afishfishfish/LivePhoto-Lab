@@ -6,3 +6,4 @@ README.txt text eol=crlf
 *.ico binary
 *.webp binary
 Source/Mode4.xml -text
+*.dll binary

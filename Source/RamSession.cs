@@ -33,7 +33,7 @@ internal sealed class RamSession:IDisposable {
     [DllImport("kernel32.dll",EntryPoint="GetVolumeInformationByHandleW",ExactSpelling=true,CharSet=CharSet.Unicode,SetLastError=true)]
     static extern bool Volume(SafeFileHandle file,StringBuilder vol,uint n,out uint serial,out uint max,out uint flags,StringBuilder fs,uint chars);
 
-    static string Locate(){
+    internal static string Locate(){
         foreach(var special in new[]{Environment.SpecialFolder.ProgramFilesX86,Environment.SpecialFolder.ProgramFiles}){
             string root=Environment.GetFolderPath(special);
             if(root.Length==0)continue;
@@ -58,7 +58,7 @@ internal sealed class RamSession:IDisposable {
     internal void Mount(int bytes){
         string exe=Locate();
         Motion.Log("发现 WinFsp MEMFS  "+FileVersionInfo.GetVersionInfo(exe).FileVersion);
-        string basePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LivePhotoLab","Ram16");
+        string basePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LivePhotoLab","Ram20");
         Directory.CreateDirectory(basePath);
         if((File.GetAttributes(basePath)&FileAttributes.ReparsePoint)!=0||
            (File.GetAttributes(Path.GetDirectoryName(basePath))&FileAttributes.ReparsePoint)!=0)
@@ -71,7 +71,7 @@ internal sealed class RamSession:IDisposable {
         if(bytes>limit)throw new RamError("单张动态 JPG 超过 256 MiB。");
         ConfigureJob();
         var si=new ProcessStartInfo{FileName=exe,WorkingDirectory=Path.GetDirectoryName(exe),
-            Arguments="-i -F "+marker+" -n 16 -s "+limit+" -m \""+MountPoint+"\"",
+            Arguments="-i -F "+marker+" -n 32 -s "+limit+" -m \""+MountPoint+"\"",
             UseShellExecute=false,CreateNoWindow=true};
         child=Process.Start(si);
         if(child==null)throw new RamError("无法启动独立 MEMFS 进程。");
@@ -99,7 +99,7 @@ internal sealed class RamSession:IDisposable {
         if(!Alive||type.IndexOf(marker,StringComparison.OrdinalIgnoreCase)<0)
             throw new RamError("未识别本次 MEMFS 专用标记，停止使用该卷。");
     }
-    internal void Publish(string name,Motion.Picture image){
+    internal void Publish(string name,Motion.Picture image,bool selected=true){
         if(!Alive||name!=Path.GetFileName(name))throw new RamError("内存卷未就绪。");
         string file=Path.Combine(MountPoint,name);
         // No media bytes are sent until the open file handle is confirmed to be on this session's volume.
@@ -109,8 +109,10 @@ internal sealed class RamSession:IDisposable {
             dst.Write(image.Movie,0,image.Movie.Length);
             dst.Flush();
         }
+        string old=published,hash=expected;int length=size;
         published=file;expected=image.Hash;size=image.Length;
         VerifyPublished();
+        if(!selected){published=old;expected=hash;size=length;}
         Motion.Log("动态 JPG 完整性 OK，已关闭文件句柄。");
     }
     void VerifyPublished(){

@@ -29,3 +29,4 @@ Thumbs.db
 *.mp4
 !Source/Sample.livp
 !examples/LIVE-H264.livp
+!extras/thumbnail/LivpThumb02.dll

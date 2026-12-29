@@ -7,15 +7,15 @@ using System.Windows.Forms;
 using System.Globalization;
 using System.Diagnostics;
 using System.Security.Cryptography;
-[assembly: AssemblyTitle("LivePhoto Lab 1.6")]
-[assembly: AssemblyProduct("LivePhoto Lab 1.6")]
-[assembly: AssemblyDescription("LivePhoto Lab 1.6")]
-[assembly: AssemblyFileVersion("1.6.0.0")]
-[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyTitle("LivePhoto Lab 2.0")]
+[assembly: AssemblyProduct("LivePhoto Lab 2.0")]
+[assembly: AssemblyDescription("LivePhoto Lab 2.0")]
+[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
 namespace LivePhotoLab {
 static class Motion {
     static readonly byte[] Prefix=Encoding.ASCII.GetBytes("http://ns.adobe.com/xap/1.0/\0");
-    const string Title="LivePhoto Lab 1.6 · 内存预览";
+    const string Title="LivePhoto Lab 2.0 · 内存预览";
     static bool Has(byte[] b,int pos,byte[] tag){
         if(pos+tag.Length>b.Length)return false;
         for(int i=0;i<tag.Length;i++)if(b[pos+i]!=tag[i])return false;
@@ -103,9 +103,9 @@ static class Motion {
     static readonly string sid=Guid.NewGuid().ToString("N").Substring(0,6);
     internal static void Log(string msg){
         if(!Diagnostic)return;
-        try{File.AppendAllText(Path.Combine(Home,"Replay16.txt"),DateTime.Now.ToString("HH:mm:ss")+"  ["+sid+"] "+msg+Environment.NewLine,Encoding.UTF8);}catch{}
+        try{File.AppendAllText(Path.Combine(Home,"Replay20.txt"),DateTime.Now.ToString("HH:mm:ss")+"  ["+sid+"] "+msg+Environment.NewLine,Encoding.UTF8);}catch{}
     }
-    static Picture Original(Photo p){
+    internal static Picture Original(Photo p){
         bool rendered;
         bool qt=Encoding.ASCII.GetString(p.Movie,4,4)=="ftyp"?Encoding.ASCII.GetString(p.Movie,8,4)=="qt  ":p.VideoExt==".mov";
         byte[] xmp=Metadata(p.Movie.Length,qt);
@@ -142,7 +142,7 @@ static class Motion {
             return false;
         }
     }
-    internal static void Preflight(){
+    internal static Picture CheckSample(){
         Photo src;
         using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Test.livp"))
         using(var payload=new MemoryStream()){
@@ -152,16 +152,22 @@ static class Motion {
         Picture sample=Original(src);
         if(sample.Hash!="2655a04c2df64c2f2ca8146b95d6a7777de588a71ef23da1f1dc14614f62ec78")
             throw new IOException("合成样片与参考结果不一致。请重新解压安装包。");
+        return sample;
+    }
+    internal static void Preflight(){
+        Picture sample=CheckSample();
         using(var session=new RamSession()){
             Publish(session,sample);
             string status=session.Probe("预检",true);
             if(!status.EndsWith("独立读取 JPEG 像素成功",StringComparison.Ordinal))throw new IOException(status);
         }
     }
-    static void Open(Photo source,string preferred,bool manual){
+    static void Open(Photo source,string preferred,bool manual,string group){
         string route=manual?"manual":preferred;
         using(var session=new RamSession()){
-            string path=Publish(session,Original(source));
+            Album album=group==null?null:new Album();
+            Picture image=Original(source);
+            string path=album==null?Publish(session,image):album.Publish(session,group,image);
             GC.Collect();
             if(!Launch(path,route)){
                 if(route=="manual")throw new RamError("无法启动资源管理器。");
@@ -172,7 +178,7 @@ static class Motion {
             }
             if(route=="manual"&&!manual)
                 MessageBox.Show("自动打开未成功。请右键单击资源管理器中选中的 JPG，选择「打开方式 → 照片」。",Title);
-            using(var watch=new PhotoWatch(session,Path.GetFileNameWithoutExtension(path),path,"原视频模式")){
+            using(var watch=new PhotoWatch(session,album==null?Path.GetFileNameWithoutExtension(path):album.Key,path,album)){
                 Application.Run(watch);
             }
         }
@@ -180,13 +186,19 @@ static class Motion {
     [STAThread]static int Main(string[] args){
         Application.EnableVisualStyles();
         string arg=args.Length>0?args[0]:"";
+        if(args.Length==0&&String.Equals(Path.GetFileName(Application.ExecutablePath),"Setup20.exe",StringComparison.OrdinalIgnoreCase))
+            return Install.Run("--setup");
+        if(args.Length==1&&arg=="--verify"){
+            try{CheckSample();ThumbnailSetup.Payload();return 0;}catch{return 2;}
+        }
         if(args.Length==1&&(arg=="--setup"||arg=="--check"||arg=="--remove"))return Install.Run(arg);
-        bool manual=arg=="--manual";
+        if(args.Length==1&&(arg=="--thumb-install"||arg=="--thumb-remove"))return ThumbnailSetup.Run(args);
+        bool manual=arg=="--manual",browse=arg=="--browse",extract=arg=="--extract";
         Diagnostic=manual||arg=="--open";
         try{
             string file;
-            int index=Diagnostic?1:0;
-            Log("LivePhoto Lab 1.6 "+(manual?"manual":"open"));
+            int index=(Diagnostic||browse||extract)?1:0;
+            Log("LivePhoto Lab 2.0 "+(manual?"manual":"open"));
             if(args.Length==index){
                 using(var d=new OpenFileDialog{Title="用微软照片打开实况照片",Filter="实况照片|*.livp"}){
                     if(d.ShowDialog()!=DialogResult.OK)return 0;
@@ -196,16 +208,17 @@ static class Motion {
             else throw new IOException("一次请选择一张 LIVP。");
             if(!String.Equals(Path.GetExtension(file),".livp",StringComparison.OrdinalIgnoreCase)||!File.Exists(file))
                 throw new IOException("请选择本地 .livp 原件。");
+            if(extract){Extract.Run(file);return 0;}
             Photo source=Photo.Load(file);
             if(source.Still==null||source.Movie==null)throw new InvalidDataException("原包内需要同时有图片和视频。");
             Log("输入 "+source.ImageExt+" / "+source.VideoExt);
             string preferred=PhotoShell.Preferred();
-            Open(source,preferred,manual);
+            Open(source,preferred,manual,browse?file:null);
             return 0;
         }catch(OperationCanceledException){Log("用户结束测试");return 0;}
         catch(Exception ex){
             Log("错误 "+ex.GetType().Name+" 0x"+ex.HResult.ToString("X8")+" "+(ex is RamError?ex.Message:""));
-            MessageBox.Show(ex.Message+"\n\n已停止，不会改用硬盘缓存。"+(Diagnostic?"\n诊断记录在解压目录 Replay16.txt。":""),
+            MessageBox.Show(extract?ex.Message:ex.Message+"\n\n已停止，不会改用硬盘缓存。"+(Diagnostic?"\n诊断记录在解压目录 Replay20.txt。":""),
                 Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
             return 1;
         }

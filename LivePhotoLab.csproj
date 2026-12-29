@@ -6,7 +6,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <OutputType>WinExe</OutputType>
     <RootNamespace>LivePhotoLab</RootNamespace>
-    <AssemblyName>LivePhotoLink</AssemblyName>
+    <AssemblyName>LivePhotoLab2</AssemblyName>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <OutputPath>build\msbuild\$(Configuration)\</OutputPath>
     <ApplicationIcon>Source\Live.ico</ApplicationIcon>
@@ -35,6 +35,11 @@
     <Compile Include="Source\PhotoShell.cs" />
     <EmbeddedResource Include="Source\Mode4.xml"><LogicalName>Mode4.xml</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Source\Sample.livp"><LogicalName>Test.livp</LogicalName></EmbeddedResource>
+    <Compile Include="Source\Album.cs" />
+    <Compile Include="Source\Extract.cs" />
+    <Compile Include="Source\Dashboard.cs" />
+    <Compile Include="Source\ThumbnailSetup.cs" />
+    <EmbeddedResource Include="extras\thumbnail\LivpThumb02.dll"><LogicalName>Lab.Native</LogicalName></EmbeddedResource>
     <None Include="Source\Live.ico" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

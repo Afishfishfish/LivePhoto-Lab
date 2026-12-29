@@ -70,6 +70,24 @@ class Checks(unittest.TestCase):
                 self.assertIn("Mode4.xml,Mode4.xml", line)
                 self.assertIn("/platform:x64", line)
 
+    def test_optional_native_component(self):
+        digest=hashlib.sha256((ROOT/"extras/thumbnail/LivpThumb02.dll").read_bytes()).hexdigest().upper()
+        self.assertEqual(digest,"7B7E6D33CD4CACA521B7422FF453D0E850AF05A6A26B99A8D9B1D41613F24052")
+        self.assertIn(digest,(SRC/"ThumbnailSetup.cs").read_text("utf-8-sig"))
+        for script in [*ROOT.glob("*.cmd"), ROOT/"tools/build.cmd"]:
+            self.assertIn(r"/resource:extras\thumbnail\LivpThumb02.dll,Lab.Native",script.read_text("ascii"))
+
+    def test_entry_points(self):
+        setup=(SRC/"Install.cs").read_text("utf-8-sig")
+        app=(SRC/"Motion.cs").read_text("utf-8-sig")
+        for flag in ("--browse","--extract","--remove"):
+            self.assertIn(flag,setup)
+            self.assertIn(flag,app)
+        self.assertIn("Photos20",setup)
+        self.assertNotIn("Photos16",setup)
+        for label in ("Remove-AppxPackage","Remove-AppxProvisionedPackage","ms-photos:viewer"):
+            self.assertNotIn(label,"".join(p.read_text("utf-8-sig") for p in SRC.glob("*.cs")))
+
     def test_project_references(self):
         project = ET.parse(ROOT / "LivePhotoLab.csproj")
         includes = {e.attrib["Include"].replace("\\", "/") for e in project.iter()

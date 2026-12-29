@@ -25,13 +25,14 @@ internal sealed class PhotoWatch:ApplicationContext {
     bool seen,notified,stopping,busy;
     string previous="";
     long lostSince=-1,hiddenSince=-1;
-    internal PhotoWatch(RamSession session,string key,string path,string mode){
+    internal PhotoWatch(RamSession session,string key,string path,Album album){
         this.session=session;this.key=key;this.path=path;
-        icon.Text="实况照片 1.6 · "+key;
+        icon.Text="实况照片 2.0 · "+key;
         try{icon.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Information;}catch{icon.Icon=SystemIcons.Information;}
-        menu.Items.Add(mode+" · "+key).Enabled=false;
+        menu.Items.Add(album==null?"原视频模式":"连续浏览 · "+album.Paths.Count+" 张").Enabled=false;
+        if(album!=null)album.Populate(menu);
         menu.Items.Add("检查预览文件",null,delegate{Inspect();});
-        menu.Items.Add("释放本张照片的内存",null,delegate{StopManually();});
+        menu.Items.Add("释放本次预览的内存",null,delegate{StopManually();});
         icon.ContextMenuStrip=menu;
         icon.DoubleClick+=delegate{Inspect();};icon.Visible=true;
         timer.Tick+=delegate{Tick();};timer.Start();
@@ -54,7 +55,7 @@ internal sealed class PhotoWatch:ApplicationContext {
         if(stopping||busy)return;
         busy=true;
         try{
-            if(MessageBox.Show("确认释放本次预览？请先关闭对应的照片窗口。\n"+key,"LivePhoto Lab 1.6",
+            if(MessageBox.Show("确认释放本次预览？请先关闭对应的照片窗口。\n"+key,"LivePhoto Lab 2.0",
                 MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)Finish("手动释放");
         }finally{busy=false;}
     }

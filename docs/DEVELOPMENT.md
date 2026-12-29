@@ -9,7 +9,7 @@ tools\build.cmd
 tools\build.cmd test
 ```
 
-输出为 `build\LivePhotoLink.exe`、`build\Tests.exe` 和 `build\compile.log`。使用系统 .NET Framework 64 位编译器。Visual Studio 用户也可以用装有 .NET Framework 4.8 目标包的 MSBuild 运行以下命令。
+输出为 `build\LivePhotoLab2.exe`、`build\Tests.exe` 和 `build\compile.log`。使用系统 .NET Framework 64 位编译器。Visual Studio 用户也可以用装有 .NET Framework 4.8 目标包的 MSBuild 运行以下命令。
 
 ```bat
 msbuild LivePhotoLab.csproj /t:Rebuild /p:Configuration=Release /p:Platform=x64
@@ -19,17 +19,36 @@ IDE 构建输出在 `build\msbuild\Release`。入口与安装包保持一致，�
 
 | 参数 | 行为 |
 | --- | --- |
+| `--browse` | 以同目录分组预览 |
+| `--extract` | 显式保存选定原件 |
+| `--verify` | 校验嵌入样片和原生 DLL，无需挂载、写注册表或启动照片 |
 | `--open` | 文件选择或单文件打开，并记录诊断 |
 | `--manual` | 在资源管理器定位内存预览 |
 | `--setup` | 安装到当前账户并引导设置关联 |
 | `--check` | 执行带内存卷的预检 |
 | `--remove` | 卸载入口，日常使用根目录的卸载脚本 |
 
-安装时若已有相同版本，程序会检查已有文件并补齐缺失的注册项，不替换已有可执行文件。开发时请直接运行 build 下的程序。发布新版本前应单独设计升级与回滚流程。
+2.0 在独立目录安装，可与 1.6 并存。安装机制见[设计说明](ARCHITECTURE.md)。将托管程序命名为 Setup20.exe 后，无参数默认进入安装面板。Windows CI 会生成此版本的构件供测试。
+
+## 单文件安装器
+
+在 Debian 13 x86-64、GCC 14、binutils 2.44、libLLVM 19、Python 3、FFmpeg 和 DejaVu 字体环境下运行。第二条也会运行第一条。
+
+```sh
+python3 tools/setup/build.py
+python3 tools/setup/package.py
+```
+
+引导程序的 Windows API 模拟测试覆盖直接编译、GAC 回退、编译失败、缺失编译器和写入失败。生成的 Windows 压缩包还包含三张有编号的无声 H.264 合成样片。可从 Windows PowerShell 测试 EXE 的离线编译路径，全程不安装。退出码 0 表示成功。
+
+```powershell
+$p = Start-Process .\LivePhotoLab-2.0-beta1-x64.exe -ArgumentList '--verify' -Wait -PassThru
+$p.ExitCode
+```
 
 ## 自动测试
 
-- [Tests.cs](../tests/Tests.cs) 与应用源码一起编译，用独立入口调用实际 ZIP 读取和封装逻辑，检查两份合成样片的摘要、视频一致性、XMP 重复写入、隐藏条目、封面读取和无效输入。无需安装、挂载或联网。
+- [Tests.cs](../tests/Tests.cs) 与应用源码一起编译，用独立入口调用实际 ZIP 读取和封装逻辑，检查两份合成样片的摘要、视频一致性、XMP 重复写入、隐藏条目、封面读取和无效输入。另验证提取字节、重名保护、非递归排序和嵌入资源。无需安装、挂载或联网。
 - [verify.py](../tests/verify.py) 使用 Python 3.10+ 标准库独立构造两份样片的预期结果，并检查 XML、预检摘要和编译输入。它不能验证 C# 在 Windows 上的实际行为。
 - [CI](../.github/workflows/ci.yml) 在 Windows 上编译和测试，在 Linux 上检查样片与原生缩略图模拟调用。CI 不申请管理员权限，不安装 WinFsp，也不启动图形应用。
 
@@ -46,7 +65,9 @@ build/mock examples/LIVE-H264.livp Source/Sample.livp
 2. 安装主程序，确认 Windows 只提示选择 LIVP 的默认程序。运行 02-Check.cmd。
 3. 对两份样片各播放三次，等待画面返回封面。HEVC 样片需要本机解码支持。再测试中文路径、空格、只读文件和两个并行窗口。
 4. 关闭其中一张，约 12 秒后确认另一张仍可读取。检查原文件摘要和目录，确保未写出媒体副本。
-5. 试验卸载并确认其他程序注册、旧缩略图组件及原图都保留。Windows 可能需要重新选择默认打开方式。
+5. 右键第二张测试卡连续浏览，记录左右键、托盘切图和关闭后的结果。测试超过 12 张时换组、损坏邻居、含空格和中文的路径。
+6. 选定空目录提取原件两次，比对字节和编号。重新运行安装器测试修复。分别测试已有与无缩略图环境，检查取消授权和可选组件独立移除。
+7. 试验卸载并确认其他程序注册、旧缩略图组件及原图都保留。Windows 可能需要重新选择默认打开方式。
 
 ## 发布
 

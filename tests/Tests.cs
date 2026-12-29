@@ -54,9 +54,38 @@ namespace LivePhotoLab {
             }
         }
 
+        static void FileOperations() {
+            string root=Path.Combine(Path.GetTempPath(),"livp-test-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try {
+                string name=Path.Combine(root,"02 静物.livp");
+                File.Copy(@"examples\LIVE-H264.livp",name);
+                var source=Photo.Load(name);
+                File.WriteAllText(Path.Combine(root,"02 静物.mov"),"existing");
+                Extract.Save(source,name,root,true,true);
+                string pair=Path.Combine(root,"02 静物 (1)");
+                Require(File.ReadAllText(Path.Combine(root,"02 静物.mov"))=="existing","preserve existing file");
+                Require(Convert.ToBase64String(File.ReadAllBytes(pair+".mov"))==Convert.ToBase64String(source.Movie),"exact original video");
+                Require(Convert.ToBase64String(File.ReadAllBytes(pair+".jpg"))==Convert.ToBase64String(source.Still),"exact original photo");
+                Extract.Save(source,name,root,true,false);
+                Require(File.Exists(Path.ChangeExtension(name,".jpg")),"still-only extraction");
+                Extract.Save(source,name,root,false,true);
+                Require(File.Exists(Path.Combine(root,"02 静物 (2).mov")),"movie-only extraction");
+                File.Copy(name,Path.Combine(root,"01.LIVP"));
+                File.Copy(name,Path.Combine(root,"03.livp"));
+                Directory.CreateDirectory(Path.Combine(root,"other"));
+                File.Copy(name,Path.Combine(root,@"other\04.livp"));
+                var files=Album.Files(name);
+                Require(files.Count==3&&files[1]==name,"stable folder order without recursion");
+                Require(ThumbnailSetup.Payload().Length==10752,"verified thumbnail payload");
+                Require(Motion.CheckSample().Length>0,"offline setup self-test");
+            } finally { Directory.Delete(root,true); }
+        }
+
         [STAThread]
         public static int Main() {
             try {
+                FileOperations();
                 Photo hevc;
                 using (var data = Assembly.GetExecutingAssembly().GetManifestResourceStream("Test.livp"))
                 using (var bytes = new MemoryStream()) {

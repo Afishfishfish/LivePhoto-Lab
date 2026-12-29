@@ -11,13 +11,14 @@ FILES = [
     "LICENSE", "NOTICE.md", "Source/Install.cs", "Source/Live.ico",
     "Source/Livp.cs", "Source/Mode4.xml", "Source/Motion.cs",
     "Source/PhotoShell.cs", "Source/RamSession.cs", "Source/Sample.livp", "Source/Watch.cs",
-    "tools/make-media.sh",
+    "tools/make-media.sh", "extras/thumbnail/LivpThumb02.dll",
+    "Source/Album.cs", "Source/Dashboard.cs", "Source/ThumbnailSetup.cs", "Source/Extract.cs",
 ]
 
 
 def main():
     subprocess.run([sys.executable, str(ROOT / "tests/verify.py")], cwd=ROOT, check=True)
-    dest = ROOT / "build" / "LivePhoto-Lab-Setup-v1.6-x64.zip"
+    dest = ROOT / "build" / "LivePhoto-Lab-CMD-v2.0.0-beta.1-x64.zip"
     dest.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(dest, "w") as z:
         for rel in sorted(FILES):
@@ -27,7 +28,7 @@ def main():
             data = src.read_bytes()
             if src.suffix in (".cs", ".cmd", ".txt"):
                 data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-            entry = zipfile.ZipInfo("LivePhoto-Lab-1.6/" + rel, (2026, 12, 29, 0, 0, 0))
+            entry = zipfile.ZipInfo("LivePhoto-Lab-2.0.0-beta.1/" + rel, (2026, 12, 29, 0, 0, 0))
             entry.create_system = 3
             entry.external_attr = 0o100644 << 16
             z.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
