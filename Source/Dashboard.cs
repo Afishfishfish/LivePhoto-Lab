@@ -50,7 +50,7 @@ internal static partial class Install {
         internal Dashboard(){
             SuspendLayout();
             AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-            Text="LivePhoto Lab  ·  2.0 RC 1";
+            Text="LivePhoto Lab  ·  2.0 RC 2";
             ClientSize=new Size(612,608);
             Font=new Font("Microsoft YaHei UI",9.5f);
             BackColor=Color.FromArgb(245,249,249);
@@ -58,8 +58,8 @@ internal static partial class Install {
             MaximizeBox=false;MinimizeBox=true;
             Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Line(26,14,438,48,"LivePhoto Lab",ink,22,true);
-            Line(440,22,150,32,"2.0   /   RC  1",teal,11,true);
-            Line(28,62,564,30,"双击本地 LIVP 连续浏览，右键可仅播放这一张或提取原件。",ink,10,false);
+            Line(440,22,150,32,"2.0   /   RC  2",teal,11,true);
+            Line(28,62,564,30,"双击 LIVP，按文件名混合浏览同目录的实况、JPG、HEIC 等照片。",ink,10,false);
             status=Line(28,104,558,32,"",teal,11,true);
             Line(28,137,558,28,Dir,Color.DimGray,9,false);
             engine=Line(28,183,380,40,"",ink,10,false);

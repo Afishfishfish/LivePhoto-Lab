@@ -3,6 +3,7 @@
 *.cmd text eol=crlf
 README.txt text eol=crlf
 *.livp binary
+*.heic binary
 *.ico binary
 *.webp binary
 Source/Mode4.xml -text

@@ -2,22 +2,54 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace LivePhotoLab {
 // Every page is a separate, short-lived directory.
 internal sealed class Album {
     internal const int PageSize=12, Budget=128*Photo.MB;
-    internal readonly string Key="MVIMG_"+Guid.NewGuid().ToString("N").Substring(0,10)+"_";
+    internal readonly string Key="["+Guid.NewGuid().ToString("N").Substring(0,8)+"]";
     internal readonly List<string> Paths=new List<string>();
     internal string Previous, Next, Selected;
     internal ExplorerAlbum Presenter;
     internal int Skipped;
 
+    internal const string Filter="照片和实况|*.livp;*.jpg;*.jpeg;*.jpe;*.heic;*.heif;*.png;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.avif";
+    internal static bool IsLivp(string file){
+        return String.Equals(Path.GetExtension(file),".livp",StringComparison.OrdinalIgnoreCase);
+    }
+    internal static bool IsStill(string file){
+        switch(Path.GetExtension(file).ToLowerInvariant()){
+            case ".jpg": case ".jpeg": case ".jpe": case ".heic": case ".heif":
+            case ".png": case ".webp": case ".gif": case ".bmp":
+            case ".tif": case ".tiff": case ".avif":return true;
+            default:return false;
+        }
+    }
+    [DllImport("shlwapi.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern int StrCmpLogicalW(string left,string right);
+    static int CompareNames(string left,string right){
+        int order=StrCmpLogicalW(Path.GetFileName(left),Path.GetFileName(right));
+        return order!=0?order:StringComparer.Ordinal.Compare(left,right);
+    }
+    // A shared sequence keeps stills between motion photos even for equal stems.
+    internal string PreviewName(string file,int index,string mount){
+        string prefix="MVIMG_"+(index+1).ToString("D2",System.Globalization.CultureInfo.InvariantCulture)+"_";
+        string suffix=" "+Key+(IsLivp(file)?".MP.jpg":Path.GetExtension(file));
+        string stem=Path.GetFileNameWithoutExtension(file);
+        int room=248-mount.Length-1-prefix.Length-suffix.Length;
+        if(room<2)throw new IOException("预览目录路径过长。");
+        if(stem.Length>room){
+            if(Char.IsHighSurrogate(stem[room-1]))room--;
+            stem=stem.Substring(0,room);
+        }
+        return prefix+stem+suffix;
+    }
     internal static List<string> Files(string selected){
         var files=new List<string>{selected};
-        foreach(string f in Directory.EnumerateFiles(Path.GetDirectoryName(selected),"*.livp")){
-            if(!String.Equals(Path.GetExtension(f),".livp",StringComparison.OrdinalIgnoreCase)||
+        foreach(string f in Directory.EnumerateFiles(Path.GetDirectoryName(selected),"*")){
+            if((!IsLivp(f)&&!IsStill(f))||
                String.Equals(f,selected,StringComparison.OrdinalIgnoreCase))continue;
             try{
                 if((File.GetAttributes(f)&(FileAttributes.Hidden|FileAttributes.System|
@@ -25,7 +57,7 @@ internal sealed class Album {
             }catch(IOException){continue;}catch(UnauthorizedAccessException){continue;}
             files.Add(f);
         }
-        files.Sort(StringComparer.OrdinalIgnoreCase);
+        files.Sort(CompareNames);
         return files;
     }
 
@@ -39,13 +71,12 @@ internal sealed class Album {
         if(direction<0)return pos+1;
         return Math.Min(count,first+PageSize);
     }
-    internal string Publish(RamSession session,string selected,Motion.Picture primary,int direction){
-        List<string> all=Files(selected);
-        int pos=all.IndexOf(selected),first=StartIndex(pos,all.Count,direction);
+    internal SortedDictionary<int,Motion.Picture> Prepare(List<string> all,int pos,Motion.Picture primary,int direction){
+        int first=StartIndex(pos,all.Count,direction);
         int last=EndIndex(pos,all.Count,direction,first);
         var page=new SortedDictionary<int,Motion.Picture>();
         page.Add(pos,primary);
-        int used=primary.Length,largest=primary.Length;
+        int used=primary.Length;
         // Keep the clicked item even if it alone exceeds the group budget.
         for(int d=1;d<PageSize;d++){
             foreach(int i in new[]{pos-d,pos+d}){
@@ -53,9 +84,7 @@ internal sealed class Album {
                 Motion.Picture picture=null;
                 if(used<Budget){
                     try{
-                        var p=Photo.Load(all[i]);
-                        if(p.Still==null||p.Movie==null)throw new InvalidDataException();
-                        picture=Motion.Original(p);
+                        picture=Motion.ReadPreview(all[i],Budget-used);
                     }catch(Exception e){
                         if(e is OutOfMemoryException)throw;
                         Motion.Log("跳过相邻文件 "+e.GetType().Name);Skipped++;continue;
@@ -65,14 +94,22 @@ internal sealed class Album {
                     if(i<pos)first=i+1;else last=i;
                     continue;
                 }
-                page.Add(i,picture);used+=picture.Length;largest=Math.Max(largest,picture.Length);
+                page.Add(i,picture);used+=picture.Length;
             }
         }
         if(first>0)Previous=all[first-1];
         if(last<all.Count)Next=all[last];
+        return page;
+    }
+    internal string Publish(RamSession session,string selected,Motion.Picture primary,int direction){
+        List<string> all=Files(selected);
+        int pos=all.IndexOf(selected);
+        var page=Prepare(all,pos,primary,direction);
+        int largest=primary.Length;
+        foreach(var picture in page.Values)largest=Math.Max(largest,picture.Length);
         session.Mount(largest);
         foreach(var item in page){
-            string name=Key+item.Key.ToString("D6")+".MP.jpg";
+            string name=PreviewName(all[item.Key],Paths.Count,session.MountPoint);
             session.Publish(name,item.Value,item.Key==pos);
             string path=Path.Combine(session.MountPoint,name);
             Paths.Add(path);
@@ -81,11 +118,13 @@ internal sealed class Album {
         return Selected;
     }
     internal int IndexInTitle(string title){
-        int at=title.IndexOf(Key,StringComparison.OrdinalIgnoreCase);
-        if(at<0)return -1;
+        if(title.IndexOf(Key,StringComparison.OrdinalIgnoreCase)<0)return -1;
         for(int i=0;i<Paths.Count;i++){
-            string token=Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(Paths[i]));
-            if(title.IndexOf(token,StringComparison.OrdinalIgnoreCase)==at)return i;
+            string name=Path.GetFileName(Paths[i]);
+            // Match the sequence and original stem through the session marker.
+            // Photos can hide the last extension or both .MP and .jpg.
+            string token=name.Substring(0,name.LastIndexOf(Key,StringComparison.OrdinalIgnoreCase)+Key.Length);
+            if(title.IndexOf(token,StringComparison.OrdinalIgnoreCase)>=0)return i;
         }
         return -1;
     }

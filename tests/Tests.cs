@@ -76,7 +76,49 @@ namespace LivePhotoLab {
                 Directory.CreateDirectory(Path.Combine(root,"other"));
                 File.Copy(name,Path.Combine(root,@"other\04.livp"));
                 var files=Album.Files(name);
-                Require(files.Count==3&&files[1]==name,"stable folder order without recursion");
+                Require(files.Count==5&&files.Contains(name)&&files.Contains(pair+".jpg")&&
+                    files.Contains(Path.ChangeExtension(name,".jpg")),"include same-stem JPEG and LIVP without recursion");
+                string sub=Path.Combine(root,"mixed");
+                Directory.CreateDirectory(sub);
+                string a=Path.Combine(sub,"IMG_2.JPG"),b=Path.Combine(sub,"IMG_3.livp"),c=Path.Combine(sub,"IMG_10.heic");
+                File.Copy(name,b);
+                File.WriteAllBytes(a,source.Still);
+                File.Copy(@"examples\LIVE.heic",c);
+                File.WriteAllText(Path.Combine(sub,"IMG_4.aae"),"sidecar");
+                File.WriteAllText(Path.Combine(sub,"IMG_5.mov"),"movie");
+                string hidden=Path.Combine(sub,"IMG_6.png");
+                File.WriteAllBytes(hidden,source.Still);
+                File.SetAttributes(hidden,FileAttributes.Hidden);
+                foreach(string start in new[]{a,b,c}){
+                    var list=Album.Files(start);
+                    Require(list.Count==3&&list[0]==a&&list[1]==b&&list[2]==c,"numeric name order, selected item and filters");
+                }
+                foreach(string path in new[]{a,c}){
+                    var preview=Motion.ReadPreview(path);
+                    Require(preview.Movie.Length==0&&Convert.ToBase64String(preview.Still)==
+                        Convert.ToBase64String(File.ReadAllBytes(path)),"exact ordinary bytes, no attached movie");
+                }
+                Require(Motion.ReadPreview(b).Movie.Length==source.Movie.Length,"motion still attached");
+                File.WriteAllText(Path.Combine(sub,"broken.jpg"),"incorrect photo data");
+                bool rejected=false;
+                try{Motion.ReadPreview(Path.Combine(sub,"broken.jpg"));}catch(InvalidDataException){rejected=true;}
+                Require(rejected,"skip mislabeled JPEG");
+                var mixed=new Album();
+                var items=Album.Files(b);
+                int pos=items.IndexOf(b);
+                var anchor=Motion.ReadPreview(b);
+                var page=mixed.Prepare(items,pos,anchor,0);
+                Require(mixed.Skipped==1&&page.Count==3&&page[pos]==anchor&&
+                    page[items.IndexOf(a)].Movie.Length==0&&page[items.IndexOf(c)].Movie.Length==0,
+                    "mixed page retains anchor and skips broken neighbor");
+                Require(Motion.ReadPreview(c,12)==null,"defer intact still beyond remaining budget");
+                var pages=new System.Collections.Generic.List<string>();
+                for(int i=0;i<13;i++)pages.Add(i==0?b:(i==12?c:a));
+                var firstPage=new Album();
+                Require(firstPage.Prepare(pages,0,anchor,1).Count==12&&firstPage.Next==c,"page starts at a still on next click");
+                var nextPage=new Album();
+                Require(nextPage.Prepare(pages,12,Motion.ReadPreview(c),1).Count==1&&
+                    nextPage.Previous==a&&nextPage.Next==null,"last group with one still");
                 Require(ThumbnailSetup.Payload().Length==10752,"verified thumbnail payload");
                 Require(Motion.CheckSample().Length>0,"offline setup self-test");
             } finally { Directory.Delete(root,true); }
@@ -105,10 +147,22 @@ namespace LivePhotoLab {
             failed.Claim();failed.Failed();
             Require(!failed.Finish()&&!failed.Claim(),"no retry on uncertain activation");
             var group=new Album();
-            group.Paths.Add(group.Key+"000000.MP.jpg");
-            group.Paths.Add(group.Key+"000002.MP.jpg");
-            Require(group.IndexInTitle("Photos - "+group.Paths[1])==1,"resolve current preview with gaps");
-            Require(group.IndexInTitle(group.Key+"000000.MP")==0,"hidden jpg extension");
+            foreach(string ext in new[]{"jpg","jpeg","jpe","heic","heif","avif","tif","tiff","png","bmp","gif","webp"})
+                Require(Album.IsStill("A."+ext)&&!Album.IsLivp("A."+ext),"allow "+ext);
+            Require(!Album.IsStill("X.livp")&&!Album.IsStill("X.jpg.exe"),"extension boundary");
+            group.Paths.Add(group.PreviewName("2025.12.18 相册.livp",0,@"X:\Ram"));
+            group.Paths.Add(group.PreviewName("2025.12.18 相册.jpg",1,@"X:\Ram"));
+            group.Paths.Add(group.PreviewName("New.heic",2,@"X:\Ram"));
+            Require(group.Paths[0].EndsWith(".MP.jpg")&&group.Paths[1].EndsWith(".jpg")&&
+                group.Paths[2].EndsWith(".heic")&&group.Paths[1].Contains("2025.12.18 相册"),"keep name and type");
+            for(int i=0;i<group.Paths.Count;i++){
+                Require(group.IndexInTitle("Photos - "+group.Paths[i])==i,"resolve current preview");
+                Require(group.IndexInTitle(Path.GetFileNameWithoutExtension(group.Paths[i]))==i,"hidden extension");
+            }
+            Require(group.IndexInTitle(new Album().PreviewName("New.heic",2,@"X:\Ram"))==-1,"different session");
+            string folder=@"X:\Ram";
+            string longName=group.PreviewName(new String('A',230)+".heic",4,folder);
+            Require(Path.Combine(folder,longName).Length<=248&&longName.EndsWith(".heic"),"long path budget");
             Require(group.IndexInTitle("unrelated.MP.jpg")==-1,"ignore unrelated photos");
         }
 

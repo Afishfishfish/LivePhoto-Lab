@@ -58,7 +58,7 @@ internal sealed class ExplorerAlbum {
         },IntPtr.Zero);
         Select(group.Selected);
         if(selectOnly)return true;
-        if(!PhotoShell.IsDefault())return false;
+        if(!PhotoShell.IsDefault(Path.GetExtension(group.Selected)))return false;
         request.age.Start();
         var worker=new Thread(request.Run){IsBackground=true};
         worker.SetApartmentState(ApartmentState.MTA);
@@ -80,9 +80,12 @@ internal sealed class ExplorerAlbum {
     // Never close an Explorer window. Minimize only a new, dedicated view and
     // only after the matching Photos window has taken the foreground.
     internal void OnPhotoVisible(IntPtr photos){
-        if(folder==IntPtr.Zero||photos==IntPtr.Zero||GetForegroundWindow()!=photos)return;
+        if(folder==IntPtr.Zero||photos==IntPtr.Zero)return;
         var thread=new Thread(new ThreadStart(delegate{
             try{
+                // Photos may set its title before it takes focus. Only wait while
+                // the original temporary folder is still in the foreground.
+                for(int i=0;i<25&&GetForegroundWindow()==folder;i++)Thread.Sleep(100);
                 if(!Dedicated(photos))return;
                 var root=AutomationElement.FromHandle(folder);
                 var tabs=root.FindAll(TreeScope.Descendants,
@@ -134,7 +137,7 @@ internal sealed class ExplorerAlbum {
             var chosen=((SelectionPattern)container).Current.GetSelection();
             if(chosen.Length!=1||!Automation.Compare(chosen[0],item))return;
             if(!item.TryGetCurrentPattern(InvokePattern.Pattern,out inv))return;
-            if(!PhotoShell.IsDefault()||!File.Exists(path)||!((SelectionItemPattern)sel).Current.IsSelected||
+            if(!PhotoShell.IsDefault(Path.GetExtension(path))||!File.Exists(path)||!((SelectionItemPattern)sel).Current.IsSelected||
                !FolderWindow(hwnd)||hwnd!=GetForegroundWindow()||age.ElapsedMilliseconds>=4200)return;
             if(!gate.Claim())return;
             if(captured&&!before.Contains(hwnd)){

@@ -64,11 +64,11 @@ static class PhotoShell {
         uint n=(uint)text.Capacity;
         return Query(0,what,ext,null,text,ref n)==0?text.ToString():"";
     }
-    internal static bool IsDefault(){
+    internal static bool IsDefault(string extension=".jpg"){
         try{
             var text=new StringBuilder(512);
             uint n=(uint)text.Capacity;
-            return Query(0,20,".jpg",null,text,ref n)==0&&IsPhotos(text.ToString());
+            return Query(0,20,extension,null,text,ref n)==0&&IsPhotos(text.ToString());
         }catch{return false;}
     }
     internal static string Preferred(){
@@ -78,7 +78,8 @@ static class PhotoShell {
     }
     internal static void Open(string path,string method){
         path=Path.GetFullPath(path);
-        if(!File.Exists(path)||!path.EndsWith(".MP.jpg",StringComparison.OrdinalIgnoreCase))throw new IOException("内存预览不可用。");
+        if(!File.Exists(path)||!(method=="manual"&&Album.IsStill(path))&&
+           !path.EndsWith(".MP.jpg",StringComparison.OrdinalIgnoreCase))throw new IOException("内存预览不可用。");
         if(method=="manual"){
             using(var child=Process.Start(new ProcessStartInfo{
                 FileName=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),

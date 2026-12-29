@@ -103,6 +103,22 @@ class Checks(unittest.TestCase):
         for dangerous in ('WM_CLOSE','SendMessage(','PostMessage(','CloseMainWindow','SendKeys'):
             self.assertNotIn(dangerous,view)
 
+    def test_mixed_album(self):
+        album=(SRC/"Album.cs").read_text("utf-8-sig")
+        motion=(SRC/"Motion.cs").read_text("utf-8-sig")
+        view=(SRC/"ExplorerAlbum.cs").read_text("utf-8-sig")
+        stills=set(re.findall(r'case "(\.\w+)":',album))
+        self.assertEqual(stills, set(re.findall(r'case "(\.\w+)":',motion)))
+        self.assertEqual(stills|{'.livp'},set(re.findall(r'\*(\.\w+)',album)))
+        self.assertTrue({'.jpg','.png','.heic','.webp'}<=stills)
+        self.assertNotIn('"*.livp"',album)
+        self.assertIn('files.Sort(CompareNames)',album)
+        self.assertIn('Motion.ReadPreview(all[i],Budget-used)',album)
+        self.assertIn('return Pair(raw,new byte[0]);',motion)
+        self.assertIn('browse&&Album.IsStill(file)',motion)
+        self.assertIn('PhotoShell.IsDefault(Path.GetExtension(path))',view)
+        self.assertEqual((ROOT/'examples/LIVE.heic').read_bytes()[4:12],b'ftypheic')
+
     def test_native_album(self):
         view=(SRC/"ExplorerAlbum.cs").read_text("utf-8-sig")
         watch=(SRC/"Watch.cs").read_text("utf-8-sig")

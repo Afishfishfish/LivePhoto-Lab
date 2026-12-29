@@ -45,6 +45,7 @@ internal sealed class PhotoWatch:ApplicationContext {
         menu.Items.Add("释放本次预览的内存",null,delegate{StopManually();});
         icon.ContextMenuStrip=menu;
         icon.DoubleClick+=delegate{Inspect();};icon.Visible=true;
+        if(album!=null&&album.Presenter!=null)timer.Interval=250;
         timer.Tick+=delegate{Tick();};timer.Start();
     }
     static bool IsPhotos(uint pid){
@@ -110,6 +111,7 @@ internal sealed class PhotoWatch:ApplicationContext {
         if(!session.Alive){Finish("内存卷进程意外退出");return;}
         long now=age.ElapsedMilliseconds;
         bool match=Locate();
+        if(timer.Interval<1000&&(match||now>12000))timer.Interval=1000;
         if(match&&album!=null){
             var title=new StringBuilder(512);
             if(GetWindowText(target,title,title.Capacity)>0){

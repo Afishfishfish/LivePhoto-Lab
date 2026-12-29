@@ -113,7 +113,7 @@ internal sealed class RamSession:IDisposable {
         published=file;expected=image.Hash;size=image.Length;
         VerifyPublished();
         if(!selected){published=old;expected=hash;size=length;}
-        Motion.Log("动态 JPG 完整性 OK，已关闭文件句柄。");
+        Motion.Log("预览文件完整性 OK，已关闭文件句柄。");
     }
     void VerifyPublished(){
         if(!Alive)throw new RamError("内存卷已退出");
@@ -148,7 +148,7 @@ internal sealed class RamSession:IDisposable {
                     int stride=checked((pic.PixelWidth*pic.Format.BitsPerPixel+7)/8);
                     var data=new byte[checked(stride*pic.PixelHeight)];
                     pic.CopyPixels(data,stride,0);
-                    result+="，独立读取 JPEG 像素成功";
+                    result+="，独立读取图像像素成功";
                 }
             }catch(Exception exc){result+="，独立读取封面失败 0x"+exc.HResult.ToString("X8");}
         }

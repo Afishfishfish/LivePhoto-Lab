@@ -10,8 +10,8 @@ using System.Security.Cryptography;
 [assembly: AssemblyTitle("LivePhoto Lab 2.0")]
 [assembly: AssemblyProduct("LivePhoto Lab 2.0")]
 [assembly: AssemblyDescription("LivePhoto Lab 2.0")]
-[assembly: AssemblyFileVersion("2.0.0.3")]
-[assembly: AssemblyVersion("2.0.0.3")]
+[assembly: AssemblyFileVersion("2.0.0.4")]
+[assembly: AssemblyVersion("2.0.0.4")]
 namespace LivePhotoLab {
 static class Motion {
     static readonly byte[] Prefix=Encoding.ASCII.GetBytes("http://ns.adobe.com/xap/1.0/\0");
@@ -119,6 +119,44 @@ static class Motion {
         Log("原视频 "+(qt?"MOV":"MP4")+"，封面重新编码="+rendered);
         return Pair(jpeg,p.Movie);
     }
+    // Reject mislabeled neighbors without decoding or re-encoding their pixels.
+    static bool HeaderMatches(string ext,byte[] b){
+        if(b.Length<12)return false;
+        string tag=Encoding.ASCII.GetString(b,0,12);
+        switch(ext){
+            case ".jpg":case ".jpeg":case ".jpe":return b[0]==255&&b[1]==216&&b[2]==255;
+            case ".png":return Has(b,0,new byte[]{137,80,78,71,13,10,26,10});
+            case ".webp":return tag.Substring(0,4)=="RIFF"&&tag.Substring(8)=="WEBP";
+            case ".gif":return tag.Substring(0,6)=="GIF87a"||tag.Substring(0,6)=="GIF89a";
+            case ".bmp":return tag.Substring(0,2)=="BM";
+            case ".tif":case ".tiff":return tag.Substring(0,4)=="II*\0"||tag.Substring(0,4)=="MM\0*";
+            case ".heic":case ".heif":case ".avif":return tag.Substring(4,4)=="ftyp";
+            default:return false;
+        }
+    }
+    internal static Picture ReadPreview(string file,int remaining=Album.Budget){
+        if(Album.IsLivp(file)){
+            Photo source=Photo.Load(file);
+            if(source.Still==null||source.Movie==null)throw new InvalidDataException("原包内需要同时有图片和视频。");
+            Log("输入 "+source.ImageExt+" / "+source.VideoExt);
+            return Original(source);
+        }
+        if(!Album.IsStill(file))throw new InvalidDataException("不支持此图片格式。");
+        using(var input=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read))
+        using(var reader=new BinaryReader(input)){
+            long count=input.Length;
+            if(count>Album.Budget)throw new InvalidDataException("普通照片超过 128 MiB。");
+            byte[] head=reader.ReadBytes(12);
+            if(!HeaderMatches(Path.GetExtension(file).ToLowerInvariant(),head))
+                throw new InvalidDataException("图片格式和扩展名不匹配。");
+            // An intact still outside this page's budget belongs to the next page.
+            if(count>remaining)return null;
+            input.Position=0;
+            byte[] raw=reader.ReadBytes((int)count);
+            if(raw.Length!=count)throw new EndOfStreamException();
+            return Pair(raw,new byte[0]);
+        }
+    }
     static string Publish(RamSession session,Picture image){
         string name="MVIMG_"+Guid.NewGuid().ToString("N").Substring(0,12)+".MP.jpg";
         Log("封面字节="+image.Still.Length+" 视频字节="+image.Movie.Length);
@@ -178,11 +216,10 @@ static class Motion {
                 (File.GetAttributes(Path.GetDirectoryName(path))&skip)==0;
         }catch(Exception){return false;}
     }
-    static void Open(Photo source,string preferred,bool manual,string group,bool selectOnly,bool automatic,int direction){
+    static void Open(Picture image,string preferred,bool manual,string group,bool selectOnly,bool automatic,int direction){
         string route=manual?"manual":preferred;
         using(var session=new RamSession()){
             Album album=group==null?null:new Album();
-            Picture image=Original(source);
             string path=null;
             if(album!=null){
                 try{path=album.Publish(session,group,image,direction);}
@@ -197,9 +234,9 @@ static class Motion {
             }
             if(album==null)path=Publish(session,image);
             GC.Collect();
-            if(album!=null&&(album.Paths.Count>1||selectOnly)){
+            if(album!=null&&(album.Paths.Count>1||selectOnly||Album.IsStill(group))){
                 if(!ExplorerAlbum.Open(album,selectOnly))
-                    MessageBox.Show("已在资源管理器选中内存相册中的起始 JPG。\n请在该文件夹双击选中的图片。若 JPG 默认应用不同，请右键选择「打开方式 → 照片」。\n只打开一张，再在照片里使用左右键。",Title);
+                    MessageBox.Show("已在资源管理器选中内存相册中的起始照片。\n请在该文件夹双击选中的图片。若该格式默认应用不同，请右键选择「打开方式 → 照片」。\n只打开一张，再在照片里使用左右键。",Title);
             }else if(!Launch(path,route)){
                 if(route=="manual")throw new RamError("无法启动资源管理器。");
                 route=Other(route);
@@ -236,23 +273,21 @@ static class Motion {
             int index=(Diagnostic||browse||extract||arg=="--single")?1:0;
             Log("LivePhoto Lab 2.0 "+(manual?"manual":"open"));
             if(args.Length==index){
-                using(var d=new OpenFileDialog{Title=browse?"选择一张 LIVP 试用连续浏览（建议 02-H264.livp）":"用微软照片打开实况照片",Filter="实况照片|*.livp"}){
+                using(var d=new OpenFileDialog{Title=browse?"选择一张照片试用混合浏览（建议 Mixed 中的 02.livp）":"用微软照片打开实况照片",Filter=browse?Album.Filter:"实况照片|*.livp"}){
                     if(d.ShowDialog()!=DialogResult.OK)return 0;
                     file=d.FileName;
                 }
             }else if(args.Length==index+1)file=Path.GetFullPath(args[index]);
             else throw new IOException("一次请选择一张 LIVP。");
-            if(!String.Equals(Path.GetExtension(file),".livp",StringComparison.OrdinalIgnoreCase)||!File.Exists(file))
-                throw new IOException("请选择本地 .livp 原件。");
+            if(!(Album.IsLivp(file)||(browse&&Album.IsStill(file)))||!File.Exists(file))
+                throw new IOException(browse?"请选择支持的本地照片。":"请选择本地 .livp 原件。");
             if(extract){Extract.Run(file);return 0;}
-            Photo source=Photo.Load(file);
-            if(source.Still==null||source.Movie==null)throw new InvalidDataException("原包内需要同时有图片和视频。");
-            Log("输入 "+source.ImageExt+" / "+source.VideoExt);
+            Picture image=ReadPreview(file);
             string preferred=PhotoShell.Preferred();
             bool automatic=index==0;
             bool grouped=UseAlbum(automatic?"":arg,automatic&&CanReadNeighbors(file),preferred=="default");
             int direction=arg=="--browse-next"?1:arg=="--browse-prev"?-1:0;
-            Open(source,preferred,manual,grouped?file:null,arg=="--folder",automatic,direction);
+            Open(image,preferred,manual,grouped?file:null,arg=="--folder",automatic,direction);
             return 0;
         }catch(OperationCanceledException){Log("用户结束测试");return 0;}
         catch(Exception ex){
