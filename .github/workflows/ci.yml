@@ -1,0 +1,38 @@
+name: Build and test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile the app and run offline C# tests
+        shell: cmd
+        run: call tools\build.cmd test
+      - name: Check Visual Studio project
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $msbuild = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+          if (!$msbuild) { throw 'MSBuild missing' }
+          & $msbuild LivePhotoLab.csproj /t:Rebuild /p:Configuration=Release /p:Platform=x64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tests/verify.py
+      - name: Exercise the historical thumbnail implementation with mock interfaces
+        run: |
+          mkdir -p build
+          gcc -std=gnu17 -O2 tests/thumbnail_mock.c -o build/mock
+          build/mock examples/LIVE-H264.livp Source/Sample.livp
+      - run: python3 tools/package.py

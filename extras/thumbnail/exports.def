@@ -1,0 +1,4 @@
+LIBRARY LivpThumb02.dll
+EXPORTS
+ DllGetClassObject
+ DllCanUnloadNow

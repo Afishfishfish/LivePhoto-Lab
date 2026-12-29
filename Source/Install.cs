@@ -1,0 +1,241 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Windows.Forms;
+using Microsoft.Win32;
+namespace LivePhotoLab {
+internal static class Install {
+    const string Title="LivePhoto Lab 1.6";
+    const string Name=Title;
+    const string Id="LivePhotoLab.Photos.16";
+    const string FileName="LivePhotoLink.exe";
+    const string Classes=@"Software\Classes\";
+    const string Prog=Classes+Id;
+    const string App=Classes+@"Applications\"+FileName;
+    const string Menu=Classes+@"SystemFileAssociations\.livp\shell\LivePhotoLab.Photos16";
+    const string OpenWith=Classes+@".livp\OpenWithProgids";
+    const string State=@"Software\LivePhotoLab\Photos16";
+    const string Cap=State+@"\Capabilities";
+    const string RegApps=@"Software\RegisteredApplications";
+    const string Uninst=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\LivePhotoLab.Photos16";
+    const string Thumb=@"\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}";
+    static readonly string Parent=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LivePhotoLab");
+    static readonly string Dir=Path.Combine(Parent,"Photos16");
+    static readonly string Exe=Path.Combine(Dir,FileName);
+    static readonly string RemoveFile=Path.Combine(Dir,"Remove.cmd");
+    static readonly string Command=Quote(Exe)+" \"%1\"";
+    static readonly string IconPath=Quote(Exe)+",0";
+    static readonly string SystemCmd=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"cmd.exe");
+    static readonly string UninstCmd=Quote(SystemCmd)+" /d /s /c "+Quote(Quote(RemoveFile));
+    const string Cleaner="@echo off\r\nsetlocal DisableDelayedExpansion\r\n\"%~dp0LivePhotoLink.exe\" --remove\r\nif not \"%errorlevel%\"==\"23\" exit /b 1\r\nset \"target=%~dp0\"\r\ncd /d \"%SystemRoot%\"\r\ndel /q \"%~dp0LivePhotoLink.exe\"\r\nif exist \"%~dp0LivePhotoLink.exe\" exit /b 1\r\n(del /q \"%~f0\" & rd \"%target:~0,-1%\" 2>nul)\r\n";
+    [DllImport("shell32.dll")]static extern void SHChangeNotify(int evt,uint flags,IntPtr a,IntPtr b);
+    static void Notify(){SHChangeNotify(0x08000000,0,IntPtr.Zero,IntPtr.Zero);}
+    static string Quote(string text){return "\""+text+"\"";}
+    static bool Same(string a,string b){return String.Equals(a,b,StringComparison.OrdinalIgnoreCase);}
+    static string Hash(string file){
+        using(var h=SHA256.Create())using(var f=File.OpenRead(file))
+            return BitConverter.ToString(h.ComputeHash(f)).Replace("-","");
+    }
+    static object Get(string key,string name){
+        using(var k=Registry.CurrentUser.OpenSubKey(key))
+            return k==null?null:k.GetValue(name,null,RegistryValueOptions.DoNotExpandEnvironmentNames);
+    }
+    static void Safe(string path){
+        if((Directory.Exists(path)||File.Exists(path))&&(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)
+            throw new IOException("安装位置包含链接，已停止。");
+    }
+    static void Paths(){Safe(Parent);Safe(Dir);Safe(Exe);Safe(RemoveFile);}
+    static bool Owned(){return Object.Equals(Get(State,"Owner"),Exe);}
+    static bool Current(){
+        return Same(PhotoShell.Handler(".livp",20),Id)||Same(PhotoShell.Handler(".livp",2),Exe);
+    }
+    static bool Thumbnail(){
+        foreach(string path in new[]{".livp",@"SystemFileAssociations\.livp","LivePhotoLab.LIVP.01"}){
+            using(var k=Registry.ClassesRoot.OpenSubKey(path+Thumb))
+                if(k!=null&&k.GetValue("")!=null)return true;
+        }
+        return false;
+    }
+    sealed class Field {
+        internal string Path,Key;
+        internal object Data;
+        internal Field(string p,string k,object v){Path=p;Key=k;Data=v;}
+        internal void Add(){
+            using(var k=Registry.CurrentUser.CreateSubKey(Path)){
+                if(k.GetValue(Key)!=null)throw new IOException("发现同名注册值，未覆盖。");
+                k.SetValue(Key,Data,Data is int?RegistryValueKind.DWord:RegistryValueKind.String);
+            }
+        }
+        internal void Undo(){
+            using(var k=Registry.CurrentUser.OpenSubKey(Path,true)){
+                if(k==null||!Object.Equals(k.GetValue(Key,null,RegistryValueOptions.DoNotExpandEnvironmentNames),Data))return;
+                k.DeleteValue(Key,false);
+            }
+        }
+    }
+    static List<Field> Fields(string hash){
+        return new List<Field>{
+            new Field(State,"Owner",Exe),new Field(State,"Hash",hash),
+            new Field(Prog,"","LIVP 实况照片"),new Field(Prog+@"\DefaultIcon","",IconPath),
+            new Field(Prog+@"\Application","ApplicationName",Name),
+            new Field(Prog+@"\Application","ApplicationIcon",IconPath),
+            new Field(Prog+@"\shell\open\command","",Command),
+            new Field(App,"FriendlyAppName",Name),new Field(App+@"\SupportedTypes",".livp",""),
+            new Field(App+@"\shell\open\command","",Command),
+            new Field(Menu,"","用微软照片播放实况"),new Field(Menu,"Icon",IconPath),
+            new Field(Menu+@"\command","",Command),
+            new Field(Cap,"ApplicationName",Name),new Field(Cap,"ApplicationIcon",IconPath),
+            new Field(Cap,"ApplicationDescription","在内存中生成动态预览，用微软照片播放 LIVP。"),
+            new Field(Cap+@"\FileAssociations",".livp",Id),
+            new Field(RegApps,Name,Cap),new Field(OpenWith,Id,""),
+            new Field(Uninst,"DisplayName",Title+" · 实况照片"),
+            new Field(Uninst,"DisplayVersion","1.6.0"),new Field(Uninst,"DisplayIcon",IconPath),
+            new Field(Uninst,"InstallLocation",Dir),new Field(Uninst,"UninstallString",UninstCmd),
+            new Field(Uninst,"NoModify",1),new Field(Uninst,"NoRepair",1)
+        };
+    }
+    static void Prune(string path){
+        using(var k=Registry.CurrentUser.OpenSubKey(path)){
+            if(k==null||k.ValueCount!=0||k.SubKeyCount!=0)return;
+        }
+        Registry.CurrentUser.DeleteSubKey(path,false);
+    }
+    static void Drop(List<Field> values){
+        for(int i=values.Count-1;i>=0;--i)values[i].Undo();
+        foreach(string root in new[]{Prog,App,Menu,State,Uninst}){
+            foreach(string leaf in new[]{@"\shell\open\command",@"\shell\open",@"\shell",@"\command",@"\DefaultIcon",@"\Application",@"\SupportedTypes",@"\Capabilities\FileAssociations",@"\Capabilities",""})
+                Prune(root+leaf);
+        }
+        Notify();
+    }
+    static void CheckInstalled(){
+        Paths();
+        if(!Owned()||!File.Exists(Exe)||!Object.Equals(Get(State,"Hash"),Hash(Exe)))
+            throw new IOException("未找到完整的 1.6 安装记录，或程序文件已改变。请检查安装目录。");
+        if(!File.Exists(RemoveFile)||File.ReadAllText(RemoveFile,Encoding.ASCII)!=Cleaner)
+            throw new IOException("卸载入口已改变或丢失，请检查安装目录。");
+    }
+    static void Apply(){
+        Paths();
+        if(Owned()){
+            CheckInstalled();
+            foreach(var existing in Fields(Hash(Exe))) {
+                object data=Get(existing.Path,existing.Key);
+                if(data!=null&&!Object.Equals(data,existing.Data))throw new IOException("本版注册项已被其他程序修改，未覆盖。");
+            }
+            foreach(var existing in Fields(Hash(Exe)))if(Get(existing.Path,existing.Key)==null)existing.Add();
+            Notify();
+            return;
+        }
+        if(Directory.Exists(Dir)||File.Exists(Dir))throw new IOException("已存在同名安装目录，未覆盖。");
+        foreach(string key in new[]{Prog,App,Menu,State,Uninst})
+            using(var k=Registry.CurrentUser.OpenSubKey(key))
+                if(k!=null)throw new IOException("已存在同名注册项，未覆盖。");
+        var fields=Fields(Hash(Application.ExecutablePath));
+        foreach(var v in fields)if(Get(v.Path,v.Key)!=null)throw new IOException("发现已有注册值，未覆盖。");
+        Directory.CreateDirectory(Dir);
+        var added=new List<Field>();
+        bool copied=false,created=false;
+        try{
+            Paths();
+            File.Copy(Application.ExecutablePath,Exe,false);copied=true;
+            using(var f=new FileStream(RemoveFile,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                created=true;byte[] b=Encoding.ASCII.GetBytes(Cleaner);f.Write(b,0,b.Length);
+            }
+            foreach(var field in fields){field.Add();added.Add(field);}
+            CheckInstalled();
+            foreach(var field in fields)if(!Object.Equals(Get(field.Path,field.Key),field.Data))
+                throw new IOException("注册项回读不一致，已停止。");
+            Notify();
+        }catch{
+            Drop(added);
+            if(created)File.Delete(RemoveFile);
+            if(copied)File.Delete(Exe);
+            if(Directory.Exists(Dir)&&Directory.GetFileSystemEntries(Dir).Length==0)Directory.Delete(Dir);
+            throw;
+        }
+    }
+    static int Remove(){
+        if(!Owned()){MessageBox.Show("未检测到当前用户的 1.6 安装。",Title);return 1;}
+        CheckInstalled();
+        bool fromApp=Same(Application.ExecutablePath,Exe);
+        string q="卸载当前用户的 LivePhoto Lab 1.6？\n\n仅移除本版程序和注册项，保留照片、旧版、缩略图组件及 WinFsp。";
+        if(Current())q+="\n\n当前 .livp 默认应用是本版。卸载后可能需要重新选择打开方式。";
+        if(MessageBox.Show(q,Title,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return 1;
+        foreach(var proc in Process.GetProcessesByName("LivePhotoLink")){
+            using(proc){
+                if(proc.Id==Process.GetCurrentProcess().Id)continue;
+                try{if(proc.HasExited||!Same(proc.MainModule.FileName,Exe))continue;}
+                catch(InvalidOperationException){continue;}
+                throw new IOException("请关闭由本版打开的照片，等待约 15 秒后再卸载。");
+            }
+        }
+        string hash=Hash(Exe);
+        Drop(Fields(hash));
+        if(!fromApp){
+            File.Delete(Exe);File.Delete(RemoveFile);
+            if(Directory.GetFileSystemEntries(Dir).Length==0)Directory.Delete(Dir);
+        }
+        MessageBox.Show("已移除本版的打开方式和菜单。若下次双击出现选择框，请选择要使用的程序。",Title);
+        return fromApp?23:0;
+    }
+    static void Settings(){
+        using(var child=Process.Start(new ProcessStartInfo{
+            FileName="ms-settings:defaultapps?registeredAppUser="+Uri.EscapeDataString(Name),UseShellExecute=true})){}
+    }
+    static void Guide(){
+        if(Current()){
+            MessageBox.Show("默认关联已生效。现在可以双击 .livp，在微软「照片」里点击「动态」。",Title);
+            return;
+        }
+        if(MessageBox.Show("安装完成。要打开 Windows 默认应用设置吗？\n\n在 .livp 一栏选择 LivePhoto Lab 1.6，然后点「设置默认值」。\nJPG 保持原样。若没有跳转，右键任意 .livp → 打开方式 → 选择其他应用 → LivePhoto Lab 1.6 → 始终。",
+            Title,MessageBoxButtons.YesNo,MessageBoxIcon.Information)==DialogResult.Yes){
+            try{Settings();}catch{MessageBox.Show("请在 Windows 设置 → 应用 → 默认应用中搜索 .livp，选择 LivePhoto Lab 1.6。",Title);}
+        }
+    }
+    static int Check(){
+        var report=new StringBuilder();
+        report.AppendLine(Title+"  /  x64="+Environment.Is64BitProcess);
+        try{CheckInstalled();report.AppendLine("安装文件和记录    正常");}
+        catch(Exception ex){report.AppendLine("安装检查    "+ex.Message);}
+        report.AppendLine("打开命令    "+(Object.Equals(Get(Prog+@"\shell\open\command",""),Command)?"正常":"未匹配"));
+        report.AppendLine("微软照片 JPG 入口    "+(PhotoShell.Available()?"可用":"未识别"));
+        report.AppendLine("已有缩略图注册    "+(Thumbnail()?"已检测到":"未检测到"));
+        report.AppendLine("LIVP 默认应用    "+(Current()?"LivePhoto Lab 1.6":"未选择本版或暂未刷新"));
+        try{Motion.Preflight();report.AppendLine("样片封装、内存卷及回读    通过");}
+        catch(Exception ex){report.AppendLine("样片预检失败    "+ex.Message);}
+        string text=report.ToString();
+        try{File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Check16.txt"),text,Encoding.UTF8);}catch{}
+        if(Owned()&&!Current()){
+            if(MessageBox.Show(text+"\n打开默认应用设置？",Title,MessageBoxButtons.YesNo)==DialogResult.Yes)Settings();
+        }else MessageBox.Show(text,Title);
+        return 0;
+    }
+    internal static int Run(string option){
+        try{
+            using(var gate=new System.Threading.Mutex(false,@"Local\LivePhotoLabSetup16")){
+                try{if(!gate.WaitOne(0))throw new IOException("已有安装或检查窗口，请先关闭。");}
+                catch(System.Threading.AbandonedMutexException){}
+                try{
+                    if(option=="--remove")return Remove();
+                    if(option=="--check")return Check();
+                    if(!PhotoShell.Available())throw new IOException("未识别微软照片。请先确认普通 JPG 能在微软照片中打开。");
+                    if(!Owned()&&MessageBox.Show("将为当前账户安装 LivePhoto Lab 1.6。\n\n双击 LIVP 后可在微软照片播放实况，预览只写入内存卷。\n保留已有缩略图、提取菜单及旧版，不更改 JPG 默认程序。\n\n安装目录\n"+Dir+"\n\n继续安装？",Title,MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return 0;
+                    Motion.Preflight();
+                    Apply();
+                    Guide();
+                    return 0;
+                }finally{gate.ReleaseMutex();}
+            }
+        }catch(Exception ex){
+            string note=Title+"  "+option+"  "+ex.GetType().Name+"  0x"+ex.HResult.ToString("X8")+"\n"+ex.Message;
+            try{File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Error16.txt"),note,Encoding.UTF8);}catch{}
+            MessageBox.Show(note,Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);return 1;
+        }
+    }
+}
+}

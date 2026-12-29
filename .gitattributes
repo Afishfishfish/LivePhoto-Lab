@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.cs text eol=crlf
+*.cmd text eol=crlf
+README.txt text eol=crlf
+*.livp binary
+*.ico binary
+*.webp binary
+Source/Mode4.xml -text

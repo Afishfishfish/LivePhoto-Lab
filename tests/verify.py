@@ -1,0 +1,81 @@
+"""Portable checks for the release fixtures. The production C# path is tested by Tests.cs."""
+import hashlib
+import io
+import re
+import struct
+import unittest
+import zipfile
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "Source"
+CASES = {
+    "examples/LIVE-H264.livp": "c4235f4ec5d4f84c3279f5031015b36e7e95aba639ae2cfd8cfe1dec42b47918",
+    "Source/Sample.livp": "2655a04c2df64c2f2ca8146b95d6a7777de588a71ef23da1f1dc14614f62ec78",
+}
+XMP = b"http://ns.adobe.com/xap/1.0/\0"
+
+
+def fixture(path):
+    with zipfile.ZipFile(ROOT / path) as z:
+        if set(z.namelist()) != {"Live.jpg", "Live.mov"}:
+            raise ValueError("Unexpected sample members")
+        return z.read("Live.jpg"), z.read("Live.mov")
+
+
+def reference(jpg, mov):
+    # Both generated JPEG samples have a single JFIF APP0. This is a test oracle only.
+    if not jpg.startswith(b"\xff\xd8\xff\xe0") or not jpg.endswith(b"\xff\xd9"):
+        raise ValueError("Not a supported test JPEG")
+    at = 4 + int.from_bytes(jpg[4:6], "big")
+    if mov[4:12] != b"ftypqt  ":
+        raise ValueError("Expected QuickTime")
+    xml = (SRC / "Mode4.xml").read_bytes().replace(b"@MIME@", b"video/quicktime")
+    xml = xml.replace(b"@SIZE@", str(len(mov)).encode("ascii"))
+    seg = XMP + xml
+    return jpg[:at] + b"\xff\xe1" + struct.pack(">H", len(seg)+2) + seg + jpg[at:] + mov
+
+
+class Checks(unittest.TestCase):
+    def test_golden(self):
+        for path, expected in CASES.items():
+            with self.subTest(path=path):
+                jpg, mov = fixture(path)
+                photo = reference(jpg, mov)
+                self.assertEqual(hashlib.sha256(photo).hexdigest(), expected)
+                pos = photo.index(XMP)
+                n = int.from_bytes(photo[pos-2:pos], "big") - 2
+                meta = ET.fromstring(photo[pos+len(XMP):pos+n])
+                camera = "{http://ns.google.com/photos/1.0/camera/}"
+                item = "{http://ns.google.com/photos/1.0/container/item/}"
+                legacy = int(next(e.attrib[camera+"MicroVideoOffset"] for e in meta.iter()
+                                  if camera+"MicroVideoOffset" in e.attrib))
+                modern = int(next(e.attrib[item+"Length"] for e in meta.iter()
+                                  if e.get(item+"Semantic") == "MotionPhoto"))
+                self.assertEqual((legacy, modern), (len(mov), len(mov)))
+                self.assertEqual(photo[-modern:], mov)
+                self.assertEqual(photo[-modern-2:-modern], b"\xff\xd9")
+
+    def test_preflight_reference(self):
+        self.assertIn(CASES["Source/Sample.livp"], (SRC / "Motion.cs").read_text("utf-8-sig"))
+
+    def test_compilers(self):
+        for script in [*ROOT.glob("*.cmd"), ROOT / "tools/build.cmd"]:
+            text = script.read_text("ascii")
+            for line in (s for s in text.splitlines() if "/target:" in s):
+                for entry in SRC.iterdir():
+                    self.assertIn("Source\\" + entry.name, line)
+                self.assertIn("Sample.livp,Test.livp", line)
+                self.assertIn("Mode4.xml,Mode4.xml", line)
+                self.assertIn("/platform:x64", line)
+
+    def test_project_references(self):
+        project = ET.parse(ROOT / "LivePhotoLab.csproj")
+        includes = {e.attrib["Include"].replace("\\", "/") for e in project.iter()
+                    if e.tag.endswith("}Compile")}
+        self.assertEqual(includes, {str(p.relative_to(ROOT).as_posix()) for p in SRC.glob("*.cs")})
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
