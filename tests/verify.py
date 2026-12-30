@@ -182,12 +182,12 @@ class Checks(unittest.TestCase):
         setup=(SRC/"Install.cs").read_text("utf-8-sig")
         motion=(SRC/"Motion.cs").read_text("utf-8-sig")
         dashboard=(SRC/"Dashboard.cs").read_text("utf-8-sig")
-        self.assertIn('AssemblyInformationalVersion("2.0.0")',motion)
+        self.assertIn('AssemblyInformationalVersion("2.1.0-rc.1")',motion)
         for attr in ('FileVersion','Version'):
             version=re.search(r'Assembly'+attr+r'\("([0-9.]+)"\)',motion)[1]
-            self.assertEqual(tuple(map(int,version.split('.'))),(2,0,0,6))
-        self.assertIn('version.FilePrivatePart==6',dashboard)
-        self.assertIn('new Field(Uninst,"DisplayVersion","2.0.0")',setup)
+            self.assertEqual(tuple(map(int,version.split('.'))),(2,1,0,10))
+        self.assertIn('version.FilePrivatePart==10',dashboard)
+        self.assertIn('new Field(Uninst,"DisplayVersion","2.1.0-rc.1")',setup)
         self.assertIn('Same(proc.MainModule.FileName,Exe)',setup)
         self.assertNotIn('.Kill()',setup)
         self.assertIn('File.Replace(backup,Exe,null)',setup)
@@ -195,10 +195,34 @@ class Checks(unittest.TestCase):
         self.assertLess(apply.index('RequireIdle();'),apply.index('Update(previous,next)'))
         self.assertIn('RequireIdle();',apply[apply.index('static int Remove()'):])
 
+        for guard in ('legacy&&Object.Equals(data,PriorValue(existing))','VerifyFields(records);',
+                      'Swap(swapped[i],false)','const string Id="LivePhotoLab.Photos.20"',
+                      'const string FileName="LivePhotoLab2.exe"','oldApp.Undo()','if(removed)oldApp.Add()'):
+            self.assertIn(guard,setup)
+        update=setup[setup.index('static void Update('):setup.index('static bool BetaMenu()')]
+        self.assertLess(update.index('VerifyInstalledProgram();'),update.index('File.Delete(backup)'))
+        self.assertIn('arg=="--verify-installed"',motion)
+
+    def test_rc_distribution(self):
+        for file in ('tools/setup/package.py','docs/RELEASE-v2.1.0-rc.1.md','README.txt'):
+            body=(ROOT/file).read_text()
+            self.assertIn('LivePhotoLab-2.1.0-rc.1-x64.exe',body)
+            self.assertIn('LivePhoto-Lab-v2.1.0-rc.1-Windows-x64.zip',body)
+        motion=(SRC/'Motion.cs').read_text()
+        self.assertLess(motion.index('Continuous.Show(file)'),motion.rindex('Picture image=ReadPreview(file)'))
+        self.assertNotIn('ReleaseCheck.',motion)
+        self.assertIn('if(opt.Checked)ReleaseCheck.Start(',(SRC/'Dashboard.cs').read_text())
+        self.assertIn('req.AllowAutoRedirect=false',(SRC/'ReleaseCheck.cs').read_text())
+        drive=(SRC/'ReadOnlyAlbum.cs').read_text()
+        self.assertIn('VerifyStart(album.Selected,selected)',drive)
+        self.assertIn('foreach(string file in Album.Files(selected))',drive)
+        self.assertNotIn('PageSize',drive)
+        self.assertIn('new AlbumCache(128*Photo.MB)',drive)
+
     def test_release_links(self):
         exe='LivePhotoLab-2.0.0-x64.exe'
         asset='LivePhoto-Lab-v2.0.0-Windows-x64.zip'
-        for file in ('README.md','README.en.md','docs/RELEASE-v2.0.0.md','tools/setup/package.py'):
+        for file in ('README.md','README.en.md','docs/RELEASE-v2.0.0.md'):
             body=(ROOT/file).read_text()
             self.assertIn(exe,body)
             self.assertIn(asset,body)

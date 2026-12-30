@@ -19,7 +19,7 @@ D WaitForSingleObject(H,D);
 int GetExitCodeProcess(H,D*),CoCreateGuid(void*),MessageBoxW(H,const W*,const W*,D);
 void ExitProcess(D) __attribute__((noreturn));
 #define BAD ((H)-1)
-#define TITLE L"LivePhoto Lab 2.0.0   /   x64"
+#define TITLE L"LivePhoto Lab 2.1.0 RC1   /   x64"
 #include "payload.h"
 
 static W dir[512]={1},fw[512]={1},compiler[512]={1},comp[512]={1},file[512]={1},cmd[4096]={1},logpath[512]={1},app[512]={1};
@@ -27,6 +27,15 @@ static void path(W *dst,const W *base,const W *tail){
     lstrcpyW(dst,base);lstrcatW(dst,tail);
 }
 static void add(const W *s){lstrcatW(cmd,s);}
+int SHGetFolderPathW(H,int,H,D,W*);
+static int winfsp(int folder){
+    W root[512];
+    if(SHGetFolderPathW(0,folder,0,0,root)!=0)return 0;
+    lstrcatW(root,L"\\WinFsp\\bin\\winfsp-msil.dll");
+    if(GetFileAttributesW(root)==~0u)return 0;
+    add(L"/define:STREAM21 /r:\"");add(root);add(L"\" ");
+    return 1;
+}
 static int prepare(void){
     D n=GetWindowsDirectoryW(fw,260);
     if(!n||n>128)return 0;
@@ -47,6 +56,7 @@ static int prepare(void){
     }
     path(cmd,L"\"",compiler);add(L"\" /noconfig /lib:\"");add(fw);
     add(L"\" /lib:\"");add(fw);add(L"\\WPF\" /r:\"");add(file);add(L"\" ");
+    if(!winfsp(0x2a))winfsp(0x26);
     add(options);
     return 1;
 }
@@ -93,7 +103,7 @@ void start(void){
         if(!test)MessageBoxW(0,L"无法创建独立临时目录，请检查 TEMP 路径和权限。",TITLE,16);
         ExitProcess(2);
     }
-    path(app,dir,L"\\Setup20.exe");path(logpath,dir,L"\\Build20.txt");
+    path(app,dir,L"\\Setup21.exe");path(logpath,dir,L"\\Build21.txt");
     Security sa={sizeof(sa),0,1};
     H log=CreateFileW(logpath,0x40000000,1,&sa,1,128,0);
     int started=0;

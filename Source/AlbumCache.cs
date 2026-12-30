@@ -3,12 +3,13 @@ using System.IO;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 namespace LivePhotoLab {
-internal interface ITrialDrive:IDisposable {
+internal interface IAlbumDrive:IDisposable {
     bool Online {get;}
     string Stats {get;}
 }
 internal sealed class Snapshot {
     internal string Source,Name;
+    internal Motion.Picture Sample;
     internal int Size,Index;
     internal long Stamp,Stored;
     internal void Validate(){
@@ -50,6 +51,7 @@ internal sealed class AlbumCache {
     Motion.Picture Load(Snapshot key){
         Motion.Picture p;
         if(data.TryGetValue(key,out p)){order.Remove(key);order.AddLast(key);return p;}
+        if(key.Sample!=null)return key.Sample;
         key.Validate();
         while(order.Count!=0&&used>budget-key.Size){
             Snapshot victim=order.First.Value;

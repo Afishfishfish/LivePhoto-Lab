@@ -7,23 +7,14 @@ using System.Windows.Forms;
 using System.Globalization;
 using System.Diagnostics;
 using System.Security.Cryptography;
-#if !TRIAL21
-[assembly: AssemblyInformationalVersion("2.0.0")]
-[assembly: AssemblyTitle("LivePhoto Lab 2.0")]
-[assembly: AssemblyProduct("LivePhoto Lab 2.0")]
-[assembly: AssemblyDescription("LivePhoto Lab 2.0")]
-[assembly: AssemblyFileVersion("2.0.0.6")]
-[assembly: AssemblyVersion("2.0.0.6")]
-#else
-[assembly: AssemblyInformationalVersion("2.1.0-beta.1")]
-[assembly: AssemblyTitle("LivePhoto Lab 2.1 Beta 1")]
-[assembly: AssemblyFileVersion("2.1.0.1")]
-[assembly: AssemblyVersion("2.1.0.1")]
-#endif
+[assembly: AssemblyInformationalVersion("2.1.0-rc.1")]
+[assembly: AssemblyTitle("LivePhoto Lab 2.1 RC1")]
+[assembly: AssemblyFileVersion("2.1.0.10")]
+[assembly: AssemblyVersion("2.1.0.10")]
 namespace LivePhotoLab {
 static class Motion {
     static readonly byte[] Prefix=Encoding.ASCII.GetBytes("http://ns.adobe.com/xap/1.0/\0");
-    const string Title="LivePhoto Lab 2.0 · 内存预览";
+    const string Title="LivePhoto Lab 2.1 · 内存预览";
     static bool Has(byte[] b,int pos,byte[] tag){
         if(pos+tag.Length>b.Length)return false;
         for(int i=0;i<tag.Length;i++)if(b[pos+i]!=tag[i])return false;
@@ -204,6 +195,7 @@ static class Motion {
         return sample;
     }
     internal static void Preflight(){
+        Continuous.Preflight();
         Picture sample=CheckSample();
         using(var session=new RamSession()){
             Publish(session,sample);
@@ -259,7 +251,7 @@ static class Motion {
                 if(route=="manual")throw new RamError("无法启动资源管理器。");
                 route=Other(route);
                 if(!Launch(path,route)){
-                    if(quiet)throw new RamError("微软「照片」未接受请求，请改用右键连续浏览。");
+                    if(quiet)throw new RamError("微软「照片」未接受请求，请改用右键「兼容浏览 · 2.1」。");
                     route="manual";PhotoShell.Open(path,route);
                 }
             }
@@ -272,13 +264,18 @@ static class Motion {
     }
     [STAThread]static int Main(string[] args){
         Application.EnableVisualStyles();
+        Continuous.Bind();
         string arg=args.Length>0?args[0]:"";
         bool setup=(args.Length==1&&arg=="--setup")||
-            (args.Length==0&&String.Equals(Path.GetFileName(Application.ExecutablePath),"Setup20.exe",StringComparison.OrdinalIgnoreCase));
+            (args.Length==0&&String.Equals(Path.GetFileName(Application.ExecutablePath),"Setup21.exe",StringComparison.OrdinalIgnoreCase));
         if(setup){
             int rc=Install.Run("--setup");
             if(rc!=24&&rc!=25&&rc!=26)return rc;
             arg=rc==24?"--quiet":rc==25?"--folder":"--browse";args=new[]{arg};
+        }
+        if(args.Length==1&&arg=="--verify-installed"){
+            try{CheckSample();ThumbnailSetup.Payload();Continuous.Preflight();return 0;}
+            catch(Exception){return 2;}
         }
         if(args.Length==1&&arg=="--verify"){
             try{CheckSample();ThumbnailSetup.Payload();return 0;}catch{return 2;}
@@ -290,9 +287,9 @@ static class Motion {
         try{
             string file;
             int index=(Diagnostic||browse||extract||arg=="--single")?1:0;
-            Log("LivePhoto Lab 2.0 "+(manual?"manual":"open"));
+            Log("LivePhoto Lab 2.1 "+(manual?"manual":"open"));
             if(args.Length==index){
-                using(var d=new OpenFileDialog{Title=browse?"选择一张照片试用混合浏览（建议 Mixed 中的 02.livp）":"用微软照片打开实况照片",Filter=browse?Album.Filter:"实况照片|*.livp"}){
+                using(var d=new OpenFileDialog{Title=browse?"选择一张本地照片（建议 Demo 中的 12.livp）":"用微软照片打开实况照片",Filter=browse?Album.Filter:"实况照片|*.livp"}){
                     if(d.ShowDialog()!=DialogResult.OK)return 0;
                     file=d.FileName;
                 }
@@ -301,12 +298,19 @@ static class Motion {
             if(!(Album.IsLivp(file)||(browse&&Album.IsStill(file)))||!File.Exists(file))
                 throw new IOException(browse?"请选择支持的本地照片。":"请选择本地 .livp 原件。");
             if(extract){Extract.Run(file);return 0;}
-            Picture image=ReadPreview(file);
             string preferred=PhotoShell.Preferred();
             bool automatic=index==0;
             bool grouped=UseAlbum(automatic?"":arg,automatic&&CanReadNeighbors(file),preferred=="default");
             int direction=(arg=="--browse-next"||arg=="--quiet-next")?1:
                 (arg=="--browse-prev"||arg=="--quiet-prev")?-1:0;
+            if(grouped&&direction==0&&(automatic||arg=="--quiet")&&CanReadNeighbors(file)){
+                if(!Continuous.Ready)
+                    throw new IOException("当前缺少 WinFsp 按需组件，请重新运行 2.1 安装包检查。可右键选择单张或兼容浏览。");
+                Continuous.Show(file);
+                return 0;
+            }
+            if(arg=="--quiet")throw new IOException("请选择普通本地文件，避开网络路径、脱机文件和目录链接。");
+            Picture image=ReadPreview(file);
             Open(image,preferred,manual,grouped?file:null,arg=="--folder",automatic,direction,QuietRoute(automatic?"":arg));
             return 0;
         }catch(OperationCanceledException){Log("用户结束测试");return 0;}

@@ -19,7 +19,13 @@ static int contains(const W*s,const W*t){
 }
 D GetTempPathW(D n,W*b){lstrcpyW(b,L"C:\\Temp Folder\\");return 15;}
 D GetWindowsDirectoryW(W*b,D n){lstrcpyW(b,L"C:\\Windows");return 10;}
+int SHGetFolderPathW(H h,int id,H token,D flags,W*buf){
+    if(id==0x2a&&mode==9)return -1;
+    lstrcpyW(buf,id==0x2a?L"C:\\Program Files (x86)":L"C:\\Program Files");
+    return 0;
+}
 D GetFileAttributesW(const W*s){
+    if(mode==8&&contains(s,L"winfsp-msil.dll"))return ~0u;
     if(mode==3)return ~0u;
     return (mode==1&&contains(s,L"Framework64\\v4.0.30319\\System.IO.Compression"))?~0u:128;
 }
@@ -35,7 +41,7 @@ H FindFirstFileW(const W*s,FindData*f){
 int FindClose(H h){return 1;}
 H CreateFileW(const W*s,D access,D share,Security*sa,D creation,D attr,H template){
     assert(creation==1&&contains(s,expect));
-    if(sa)assert(sa->inherit&&contains(s,L"\\Build20.txt"));
+    if(sa)assert(sa->inherit&&contains(s,L"\\Build21.txt"));
     return (H)1;
 }
 int CloseHandle(H h){return 1;}
@@ -45,8 +51,11 @@ int CreateProcessW(const W*exe,W*line,H a,H b,int inherit,D flags,H env,const W*
     if(!launches++){
         assert(inherit==1&&si->out==si->err&&si->out);
         assert(contains(exe,L"\\Framework64\\v4.0.30319\\csc.exe"));
-        assert(contains(line,L"\" /noconfig /lib:\"")&&contains(line,L" /out:Setup20.exe "));
+        assert(contains(line,L"\" /noconfig /lib:\"")&&contains(line,L" /out:Setup21.exe "));
         assert(contains(line,L"/resource:LivpThumb02.dll,Lab.Native"));
+        if(mode==8)assert(!contains(line,L"STREAM21"));
+        else if(mode==9)assert(contains(line,L"/define:STREAM21 /r:\"C:\\Program Files\\WinFsp\\bin\\winfsp-msil.dll\""));
+        else assert(contains(line,L"/define:STREAM21 /r:\"C:\\Program Files (x86)\\WinFsp\\bin\\winfsp-msil.dll\""));
         if(mode==1)assert(contains(line,L"v4.0_4.0.0.0__000\\System.IO.Compression.dll\""));
     }else{
         assert(!inherit&&contains(exe,expect)&&contains(line,mode==1?L"\" --verify":L"\" --setup"));
@@ -60,7 +69,7 @@ int GetExitCodeProcess(H h,D *code){*code=mode==2||(mode==5&&launches==2)?1:0;re
 int CoCreateGuid(void*p){for(int i=0;i<16;i++)((unsigned char*)p)[i]=i;return 0;}
 int MessageBoxW(H h,const W*msg,const W*title,D flags){alerts++;return 1;}
 void ExitProcess(D status){
-    if(mode<2)assert(!status&&launches==2&&writes==INPUT_COUNT&&deleted==INPUT_COUNT+2&&removed==1&&!alerts);
+    if(mode<2||mode>=8)assert(!status&&launches==2&&writes==INPUT_COUNT&&deleted==INPUT_COUNT+2&&removed==1&&!alerts);
     else{
         assert(status&&alerts==(mode==5?0:1)&&removed==(mode==4||mode==5));
         if(mode==5)assert(launches==2&&deleted==INPUT_COUNT+2);

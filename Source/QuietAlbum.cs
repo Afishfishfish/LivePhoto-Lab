@@ -170,7 +170,7 @@ internal sealed class QuietAlbum : IDisposable {
             throw new TimeoutException();
         }catch(Exception e){
             throw new IOException("无弹窗浏览未完成（"+step+"，0x"+e.HResult.ToString("X8")+
-                "）。\n可在安装面板选择「兼容试用」，或右键原件选择「连续浏览同目录实况 · 2.0」。",e);
+                "）。\n可在安装面板选择「兼容试用」，或右键原件选择「兼容浏览 · 2.1」。",e);
         }
     }
     public void Dispose(){

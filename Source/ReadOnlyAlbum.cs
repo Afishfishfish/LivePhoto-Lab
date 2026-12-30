@@ -9,7 +9,7 @@ using Fsp;
 using VInfo=Fsp.Interop.VolumeInfo;
 using FInfo=Fsp.Interop.FileInfo;
 namespace LivePhotoLab {
-internal sealed class ReadOnlyAlbum:FileSystemBase,ITrialDrive {
+internal sealed class ReadOnlyAlbum:FileSystemBase,IAlbumDrive {
     const int Missing=unchecked((int)0xc0000034),Eof=unchecked((int)0xc0000011);
     const int BadRead=unchecked((int)0xc000009c),Denied=unchecked((int)0xc0000022);
     readonly Dictionary<string,Snapshot> lookup=new Dictionary<string,Snapshot>(StringComparer.OrdinalIgnoreCase);
@@ -36,24 +36,27 @@ internal sealed class ReadOnlyAlbum:FileSystemBase,ITrialDrive {
         if((File.GetAttributes(parent)&FileAttributes.ReparsePoint)!=0)throw new IOException("不能在链接目录中挂载。");
         mount=Path.Combine(parent,"Album21-"+Guid.NewGuid().ToString("N"));
         if(File.Exists(mount)||Directory.Exists(mount))throw new IOException("挂载点已在使用。");
-        var files=Album.Files(selected);
-        Console.WriteLine("Indexing {0} local files. Reading covers and video headers...",files.Count);
-        int checkedCount=0;
-        foreach(string file in files){
-            if(++checkedCount%100==0)Console.WriteLine("Index {0} / {1}",checkedCount,files.Count);
-            Snapshot entry;
-            try{entry=Snapshot.Scan(file);}
-            catch(Exception e){
-                if(file==selected||e is OutOfMemoryException)throw;
-                album.Skipped++;continue;
+        if(selected==null){
+            var sample=Motion.CheckSample();
+            var item=new Snapshot{Sample=sample,Name="MVIMG_01_Sample.MP.jpg",Index=1,Size=sample.Length};
+            items.Add(item);lookup.Add(@"\"+item.Name,item);
+            total=(ulong)sample.Length;album.Selected=Path.Combine(mount,item.Name);
+        }else{
+            foreach(string file in Album.Files(selected)){
+                Snapshot entry;
+                try{entry=Snapshot.Scan(file);}
+                catch(Exception e){
+                    if(file==selected||e is OutOfMemoryException)throw;
+                    album.Skipped++;continue;
+                }
+                entry.Index=items.Count+1;
+                entry.Name=album.PreviewName(file,items.Count,mount);
+                string path=Path.Combine(mount,entry.Name);
+                album.Positions.Add(entry.Name.Substring(0,entry.Name.LastIndexOf(album.Key,StringComparison.Ordinal)+album.Key.Length),items.Count);
+                items.Add(entry);lookup.Add(@"\"+entry.Name,entry);album.Paths.Add(path);
+                total+=((ulong)entry.Size+4095UL)&~4095UL;
+                if(file==selected)album.Selected=path;
             }
-            entry.Index=items.Count+1;
-            entry.Name=album.PreviewName(file,items.Count,mount);
-            string path=Path.Combine(mount,entry.Name);
-            album.Positions.Add(entry.Name.Substring(0,entry.Name.LastIndexOf(album.Key,StringComparison.Ordinal)+album.Key.Length),items.Count);
-            items.Add(entry);lookup.Add(@"\"+entry.Name,entry);album.Paths.Add(path);
-            total+=((ulong)entry.Size+4095UL)&~4095UL;
-            if(file==selected)album.Selected=path;
         }
         if(album.Selected==null)throw new IOException("无法读取起始图。");
         host=new FileSystemHost(this);
@@ -66,10 +69,10 @@ internal sealed class ReadOnlyAlbum:FileSystemBase,ITrialDrive {
         for(int i=0;i<100&&!Directory.Exists(mount);i++)Thread.Sleep(40);
         if(!Online||Directory.GetFiles(mount).Length!=items.Count)throw new IOException("挂载后的文件数量不符。");
         VerifyStart(album.Selected,selected);
-        Console.WriteLine("Mounted {0} entries. Stream and boundary checks passed.",items.Count);
+        Motion.Log("按需目录就绪 "+items.Count+" 项。");
     }
     static void VerifyStart(string path,string source){
-        var expected=Motion.ReadPreview(source);
+        var expected=source==null?Motion.CheckSample():Motion.ReadPreview(source);
         using(var stream=File.OpenRead(path))
         using(var sha=System.Security.Cryptography.SHA256.Create()){
             if(stream.Length!=expected.Length||BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant()!=expected.Hash)

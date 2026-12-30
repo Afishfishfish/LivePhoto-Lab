@@ -1,3 +1,5 @@
+> **Development branch · [2.1 RC1](docs/RELEASE-v2.1.0-rc.1.md)** includes on-demand browsing. Downloads and illustrations below refer to stable 2.0.0.
+
 <p align="center"><a href="README.md">简体中文</a> &nbsp; · &nbsp; <strong>English</strong></p>
 
 <img src="docs/media/banner-en.jpg" alt="LivePhoto Lab · Play LIVP files in Microsoft Photos" width="100%">

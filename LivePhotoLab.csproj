@@ -4,6 +4,9 @@
     <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
     <Platform Condition="'$(Platform)' == ''">x64</Platform>
     <PlatformTarget>x64</PlatformTarget>
+    <WinFspApi Condition="Exists('$(ProgramFiles)\WinFsp\bin\winfsp-msil.dll')">$(ProgramFiles)\WinFsp\bin\winfsp-msil.dll</WinFspApi>
+    <WinFspApi Condition="Exists('$(MSBuildProgramFiles32)\WinFsp\bin\winfsp-msil.dll')">$(MSBuildProgramFiles32)\WinFsp\bin\winfsp-msil.dll</WinFspApi>
+    <DefineConstants Condition="Exists('$(WinFspApi)')">$(DefineConstants);STREAM21</DefineConstants>
     <OutputType>WinExe</OutputType>
     <RootNamespace>LivePhotoLab</RootNamespace>
     <AssemblyName>LivePhotoLab2</AssemblyName>
@@ -15,6 +18,10 @@
     <Deterministic>true</Deterministic>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="winfsp-msil" Condition="Exists('$(WinFspApi)')">
+      <HintPath>$(WinFspApi)</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.IO.Compression" />
@@ -29,6 +36,10 @@
     <Reference Include="PresentationFramework" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Source\AlbumCache.cs" />
+    <Compile Include="Source\ReadOnlyAlbum.cs" />
+    <Compile Include="Source\Continuous.cs" />
+    <Compile Include="Source\ReleaseCheck.cs" />
     <Compile Include="Source\Motion.cs" />
     <Compile Include="Source\Livp.cs" />
     <Compile Include="Source\Install.cs" />

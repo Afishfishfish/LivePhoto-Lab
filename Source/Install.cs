@@ -9,8 +9,9 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 namespace LivePhotoLab {
 internal static partial class Install {
-    const string Title="LivePhoto Lab 2.0";
+    const string Title="LivePhoto Lab 2.1";
     const string Name=Title;
+    const string PriorName="LivePhoto Lab 2.0";
     const string Id="LivePhotoLab.Photos.20";
     const string FileName="LivePhotoLab2.exe";
     const string Classes=@"Software\Classes\";
@@ -30,7 +31,7 @@ internal static partial class Install {
     static readonly string RemoveFile=Path.Combine(Dir,"Remove.cmd");
     static readonly string Command=Quote(Exe)+" \"%1\"";
     const string OldMenuTitle="用微软照片播放实况 · 2.0";
-    const string SingleTitle="仅播放这一张 · 2.0";
+    const string SingleTitle="仅播放这一张 · 2.1";
     static readonly string SingleCommand=Quote(Exe)+" --single \"%1\"";
     static readonly string IconPath=Quote(Exe)+",0";
     static readonly string SystemCmd=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"cmd.exe");
@@ -92,7 +93,7 @@ internal static partial class Install {
             new Field(App+@"\shell\open\command","",Command),
             new Field(Menu,"",SingleTitle),new Field(Menu,"Icon",IconPath),
             new Field(Menu+@"\command","",SingleCommand),
-            new Field(Browse,"","连续浏览同目录实况 · 2.0"),new Field(Browse,"Icon",IconPath),
+            new Field(Browse,"","兼容浏览 · 2.1"),new Field(Browse,"Icon",IconPath),
             new Field(Browse,"MultiSelectModel","Single"),
             new Field(Browse+@"\command","",Quote(Exe)+" --browse \"%1\""),
             new Field(ExtractMenu,"","提取原图和视频…"),new Field(ExtractMenu,"Icon",IconPath),
@@ -103,7 +104,7 @@ internal static partial class Install {
             new Field(Cap+@"\FileAssociations",".livp",Id),
             new Field(RegApps,Name,Cap),new Field(OpenWith,Id,""),
             new Field(Uninst,"DisplayName",Title+" · 实况照片"),
-            new Field(Uninst,"DisplayVersion","2.0.0"),new Field(Uninst,"DisplayIcon",IconPath),
+            new Field(Uninst,"DisplayVersion","2.1.0-rc.1"),new Field(Uninst,"DisplayIcon",IconPath),
             new Field(Uninst,"InstallLocation",Dir),new Field(Uninst,"UninstallString",UninstCmd),
             new Field(Uninst,"NoModify",1),new Field(Uninst,"NoRepair",1)
         };
@@ -125,9 +126,18 @@ internal static partial class Install {
     static void CheckInstalled(){
         Paths();
         if(!Owned()||!File.Exists(Exe)||!Object.Equals(Get(State,"Hash"),Hash(Exe)))
-            throw new IOException("未找到完整的 2.0 安装记录，或程序文件已改变。请检查安装目录。");
+            throw new IOException("未找到完整的 2.x 安装记录，或程序文件已改变。请检查安装目录。");
         if(!File.Exists(RemoveFile)||File.ReadAllText(RemoveFile,Encoding.ASCII)!=Cleaner)
             throw new IOException("卸载入口已改变或丢失，请检查安装目录。");
+    }
+    static void VerifyInstalledProgram(){
+        using(var job=Process.Start(new ProcessStartInfo{
+            FileName=Exe,Arguments="--verify-installed",UseShellExecute=false,WorkingDirectory=Dir
+        })){
+            if(job==null)throw new IOException("无法启动安装后的检查。");
+            job.WaitForExit();
+            if(job.ExitCode!=0)throw new IOException("安装目录中的程序未通过按需挂载检查，正在撤销更改。");
+        }
     }
     static void Update(string previous,string next){
         string staged=Path.Combine(Dir,Guid.NewGuid().ToString("N")+".new"),backup=staged+".bak";
@@ -147,6 +157,7 @@ internal static partial class Install {
             try{
                 using(var k=Registry.CurrentUser.OpenSubKey(State,true))k.SetValue("Hash",next);
                 CheckInstalled();
+                VerifyInstalledProgram();
             }catch{
                 File.Replace(backup,Exe,null);
                 using(var k=Registry.CurrentUser.OpenSubKey(State,true))k.SetValue("Hash",previous);
@@ -175,6 +186,30 @@ internal static partial class Install {
         try{ReplaceValue(Menu+@"\command",upgrade?Command:SingleCommand,upgrade?SingleCommand:Command);}
         catch{ReplaceValue(Menu,newTitle,oldTitle);throw;}
     }
+    // Only these exact presentation values may migrate. The ProgID, open
+    // command, installation path and Windows UserChoice are never reassigned.
+    static string PriorValue(Field f){
+        if(f.Path==Menu&&f.Key=="")return "仅播放这一张 · 2.0";
+        if(f.Path==Browse&&f.Key=="")return "连续浏览同目录实况 · 2.0";
+        if(f.Path==Uninst&&f.Key=="DisplayName")return PriorName+" · 实况照片";
+        if(f.Path==Uninst&&f.Key=="DisplayVersion")return "2.0.0";
+        if((f.Path==Prog+@"\Application"||f.Path==Cap)&&f.Key=="ApplicationName")return PriorName;
+        if(f.Path==App&&f.Key=="FriendlyAppName")return PriorName;
+        return null;
+    }
+    static void Swap(Field field,bool forward){
+        string old=PriorValue(field),desired=(string)field.Data;
+        using(var key=Registry.CurrentUser.OpenSubKey(field.Path,true)){
+            if(key==null||key.GetValueKind(field.Key)!=RegistryValueKind.String||
+                !Object.Equals(key.GetValue(field.Key,null,RegistryValueOptions.DoNotExpandEnvironmentNames),forward?old:desired))
+                throw new IOException("升级期间注册信息发生变化。");
+            key.SetValue(field.Key,forward?desired:old,RegistryValueKind.String);
+        }
+    }
+    static void VerifyFields(List<Field> list){
+        foreach(var f in list)if(!Object.Equals(Get(f.Path,f.Key),f.Data))
+            throw new IOException("注册信息检查失败，请重新打开安装包。");
+    }
     // Check only this user's installed executable. Never terminate another session.
     static void RequireIdle(){
         int self;
@@ -202,23 +237,37 @@ internal static partial class Install {
             RequireIdle();
             string previous=Hash(Exe),next=Hash(Application.ExecutablePath);
             var records=Fields(previous);
-            bool migrate=BetaMenu();
+            var installed=FileVersionInfo.GetVersionInfo(Exe);
+            bool legacy=installed.FileMajorPart==2&&installed.FileMinorPart==0;
+            bool migrate=legacy&&BetaMenu();
+            var oldApp=new Field(RegApps,PriorName,Cap);
+            bool unregister=legacy&&Object.Equals(Get(RegApps,PriorName),Cap);
             var missing=new List<Field>();
+            var edits=new List<Field>();
             foreach(var existing in records){
                 if(migrate&&existing.Key==""&&(existing.Path==Menu||existing.Path==Menu+@"\command"))continue;
                 object data=Get(existing.Path,existing.Key);
                 if(data==null)missing.Add(existing);
-                else if(!Object.Equals(data,existing.Data))
-                    throw new IOException("本版注册项已被其他程序修改，未覆盖。");
+                else if(!Object.Equals(data,existing.Data)){
+                    if(legacy&&Object.Equals(data,PriorValue(existing)))edits.Add(existing);
+                    else throw new IOException("本版注册项已被其他程序修改，未覆盖。");
+                }
             }
             var repaired=new List<Field>();
-            bool changed=false;
+            var swapped=new List<Field>();
+            bool changed=false,removed=false;
             try{
                 foreach(var v in missing){v.Add();repaired.Add(v);}
+                foreach(var v in edits){Swap(v,true);swapped.Add(v);}
                 if(migrate){ChangeMenu(true);changed=true;}
+                if(unregister){oldApp.Undo();removed=Get(RegApps,PriorName)==null;}
+                VerifyFields(records);
                 if(previous!=next)Update(previous,next);
+                else VerifyInstalledProgram();
             }catch{
+                if(removed)oldApp.Add();
                 if(changed)ChangeMenu(false);
+                for(int i=swapped.Count-1;i>=0;--i)Swap(swapped[i],false);
                 for(int i=repaired.Count-1;i>=0;--i)repaired[i].Undo();
                 throw;
             }
@@ -242,6 +291,7 @@ internal static partial class Install {
             }
             foreach(var field in fields){field.Add();added.Add(field);}
             CheckInstalled();
+            VerifyInstalledProgram();
             foreach(var field in fields)if(!Object.Equals(Get(field.Path,field.Key),field.Data))
                 throw new IOException("注册项回读不一致，已停止。");
             Notify();
@@ -254,10 +304,13 @@ internal static partial class Install {
         }
     }
     static int Remove(){
-        if(!Owned()){MessageBox.Show("未检测到当前用户的 2.0 安装。",Title);return 1;}
+        if(!Owned()){MessageBox.Show("未检测到当前用户的 2.1 安装。",Title);return 1;}
         CheckInstalled();
+        var actual=FileVersionInfo.GetVersionInfo(Exe);
+        if(actual.FileMajorPart!=2||actual.FileMinorPart!=1)
+            throw new IOException("检测到其他版本。请从 Windows 已安装的应用卸载该版本。");
         bool fromApp=Same(Application.ExecutablePath,Exe);
-        string q="卸载当前用户的 LivePhoto Lab 2.0？\n\n保留原始照片、旧版、已有缩略图和 WinFsp。";
+        string q="卸载当前用户的 LivePhoto Lab 2.1？\n\n保留原始照片、独立安装的 1.6 和 WinFsp。升级前的 2.0 不会自动恢复。";
         if(Current())q+="\n\n当前 .livp 默认应用是本版。卸载后可能需要重新选择打开方式。";
         if(MessageBox.Show(q,Title,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return 1;
         RequireIdle();
@@ -273,6 +326,7 @@ internal static partial class Install {
             new Field(Menu+@"\command","",Command).Undo();
         }
         Drop(Fields(hash));
+        try{ReleaseCheck.Enabled=false;}catch{}
         if(!fromApp){
             File.Delete(Exe);File.Delete(RemoveFile);
             if(Directory.GetFileSystemEntries(Dir).Length==0)Directory.Delete(Dir);
@@ -289,9 +343,9 @@ internal static partial class Install {
             MessageBox.Show("默认关联已生效。双击本地 .livp 可连续浏览。右键「仅播放这一张」只打开当前文件。",Title);
             return;
         }
-        if(MessageBox.Show("安装完成。要打开 Windows 默认应用设置吗？\n\n在 .livp 一栏选择 LivePhoto Lab 2.0，然后点「设置默认值」。\nJPG 保持原样。若没有跳转，右键任意 .livp → 打开方式 → 选择其他应用 → LivePhoto Lab 2.0 → 始终。",
+        if(MessageBox.Show("安装完成。要打开 Windows 默认应用设置吗？\n\n在 .livp 一栏选择 LivePhoto Lab 2.1，然后点「设置默认值」。\n混合浏览需用微软「照片」作为 JPG 默认应用。若没有跳转，右键任意 .livp → 打开方式 → 选择其他应用 → LivePhoto Lab 2.1 → 始终。",
             Title,MessageBoxButtons.YesNo,MessageBoxIcon.Information)==DialogResult.Yes){
-            try{Settings();}catch{MessageBox.Show("请在 Windows 设置 → 应用 → 默认应用中搜索 .livp，选择 LivePhoto Lab 2.0。",Title);}
+            try{Settings();}catch{MessageBox.Show("请在 Windows 设置 → 应用 → 默认应用中搜索 .livp，选择 LivePhoto Lab 2.1。",Title);}
         }
     }
     static int Check(){
@@ -303,12 +357,12 @@ internal static partial class Install {
         report.AppendLine("打开命令    "+(Object.Equals(Get(Prog+@"\shell\open\command",""),Command)?"正常":"未匹配"));
         report.AppendLine("微软照片 JPG 入口    "+(PhotoShell.Available()?"可用":"未识别"));
         report.AppendLine("已有缩略图注册    "+(Thumbnail()?"已检测到":"未检测到"));
-        report.AppendLine("LIVP 默认应用    "+(Current()?"LivePhoto Lab 2.0":"未选择本版或暂未刷新"));
-        try{Motion.Preflight();report.AppendLine("样片封装、内存卷及回读    通过");}
+        report.AppendLine("LIVP 默认应用    "+(Current()?"LivePhoto Lab 2.x":"未选择本版或暂未刷新"));
+        try{Motion.Preflight();report.AppendLine("按需卷、兼容内存盘和样片校验    通过");}
         catch(Exception ex){ok=false;report.AppendLine("样片预检失败    "+ex.Message);}
         string text=report.ToString();
-        try{File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Check20.txt"),text,Encoding.UTF8);}catch{}
-        if(Owned()&&!Current()){
+        try{File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Check21.txt"),text,Encoding.UTF8);}catch{}
+        if(Owned()&&!Current()&&Object.Equals(Get(RegApps,Name),Cap)){
             if(MessageBox.Show(text+"\n打开默认应用设置？",Title,MessageBoxButtons.YesNo)==DialogResult.Yes)Settings();
         }else MessageBox.Show(text,Title);
         return ok?0:1;
@@ -332,7 +386,7 @@ internal static partial class Install {
             }
         }catch(Exception ex){
             string note=Title+"  "+option+"  "+ex.GetType().Name+"  0x"+ex.HResult.ToString("X8")+"\n"+ex.Message;
-            try{File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Error20.txt"),note,Encoding.UTF8);}catch{}
+            try{File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Error21.txt"),note,Encoding.UTF8);}catch{}
             MessageBox.Show(note,Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);return 1;
         }
     }

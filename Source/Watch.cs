@@ -30,22 +30,14 @@ internal sealed class PhotoWatch:ApplicationContext {
     long lostSince=-1,hiddenSince=-1;
     internal PhotoWatch(RamSession session,string key,string path,Album album){
         this.session=session;this.key=key;this.path=path;this.album=album;
-#if TRIAL21
-        icon.Text="LivePhoto Lab 2.1 测试 · "+key;
-#else
-        icon.Text="实况照片 2.0 · "+key;
-#endif
+        icon.Text="LivePhoto Lab 2.1 RC1 · "+key;
         try{icon.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Information;}catch{icon.Icon=SystemIcons.Information;}
-#if TRIAL21
-        menu.Items.Add((session.StreamDrive==null?"兼容预载":"按需浏览")+" · "+album.Paths.Count+" 张").Enabled=false;
+        menu.Items.Add(album==null?"单张预览":(session.StreamDrive==null?"兼容预载":"按需浏览")+" · "+album.Paths.Count+" 张").Enabled=false;
         if(session.StreamDrive!=null){
             var usage=new ToolStripMenuItem("读取统计"){Enabled=false};
             menu.Items.Add(usage);
             menu.Opening+=delegate{usage.Text=session.StreamDrive.Stats;};
         }
-#else
-        menu.Items.Add(album==null?"原视频模式":(album.Quiet?"后台相册 · ":"兼容浏览 · ")+album.Paths.Count+" 张").Enabled=false;
-#endif
         if(album!=null){
             menu.Items.Add(stateInfo);
             menu.Items.Add("在资源管理器定位本组",null,delegate{
@@ -54,11 +46,7 @@ internal sealed class PhotoWatch:ApplicationContext {
             });
             album.Populate(menu);
         }
-#if TRIAL21
         menu.Items.Add("查看预览信息",null,delegate{Inspect();});
-#else
-        menu.Items.Add(album==null?"检查预览文件":"检查最初选中的预览",null,delegate{Inspect();});
-#endif
         menu.Items.Add("释放本次预览的内存",null,delegate{StopManually();});
         icon.ContextMenuStrip=menu;
         icon.DoubleClick+=delegate{Inspect();};icon.Visible=true;
@@ -80,7 +68,7 @@ internal sealed class PhotoWatch:ApplicationContext {
         if(stopping||busy)return;
         busy=true;
         try{
-            Motion.Diagnostic=true;
+            if(session.StreamDrive==null)Motion.Diagnostic=true;
             string status=session.Probe("手动检查 "+previous+"，经过 "+(long)age.Elapsed.TotalSeconds+" 秒",true);
             if(MessageBox.Show(status+"\n\n要在资源管理器中选中同一个内存文件吗？可右键选「打开方式 → 照片」。",
                 "实况照片 · 重新打开",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes){
@@ -94,7 +82,7 @@ internal sealed class PhotoWatch:ApplicationContext {
         if(stopping||busy)return;
         busy=true;
         try{
-            if(MessageBox.Show("确认释放本次预览？请先关闭对应的照片窗口。\n"+key,"LivePhoto Lab 2.0",
+            if(MessageBox.Show("确认释放本次预览？请先关闭对应的照片窗口。\n"+key,"LivePhoto Lab 2.1",
                 MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)Finish("手动释放");
         }finally{busy=false;}
     }
@@ -128,7 +116,7 @@ internal sealed class PhotoWatch:ApplicationContext {
         if(!session.Alive){
             Finish("内存卷进程意外退出");
             MessageBox.Show("本次内存卷已提前退出。请关闭失效的预览，检查 WinFsp 后重新打开原件。",
-                "LivePhoto Lab 2.0",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                "LivePhoto Lab 2.1",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             return;
         }
         long now=age.ElapsedMilliseconds;
@@ -166,7 +154,7 @@ internal sealed class PhotoWatch:ApplicationContext {
         }else{
             State("等待匹配窗口");
             if(now>=20000&&!notified){
-                notified=true;icon.ShowBalloonTip(6000,"未匹配到窗口","若照片未打开，可右键原件选连续浏览。当前预览可在托盘手动释放。",ToolTipIcon.Info);
+                notified=true;icon.ShowBalloonTip(6000,"未匹配到窗口","若照片未打开，可右键原件选「兼容浏览 · 2.1」。当前预览可在托盘手动释放。",ToolTipIcon.Info);
             }
             if(now>=600000){Finish("未识别窗口，10 分钟到期");return;}
         }

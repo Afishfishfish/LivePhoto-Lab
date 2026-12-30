@@ -5,7 +5,7 @@ import subprocess as sp
 import re, os, hashlib, json, tempfile, struct, shutil
 here=Path(__file__).resolve().parent
 root=here.parents[1]
-dest=root/'build'/'LivePhotoLab-2.0.0-x64.exe'
+dest=root/'build'/'LivePhotoLab-2.1.0-rc.1-x64.exe'
 temp=tempfile.TemporaryDirectory(prefix="livp-setup-")
 os.chdir(temp.name)
 def run(*args):sp.run(args,check=True)
@@ -16,7 +16,7 @@ assert hashlib.sha256(dll.read_bytes()).hexdigest()=='7b7e6d33cd4caca521b7422ff4
 inputs=sorted(src.glob('*.cs'))+[src/'Mode4.xml',src/'Live.ico',src/'Sample.livp',dll]
 line=next(s for s in (root/'01-Install.cmd').read_text().splitlines() if '/target:winexe' in s)
 opts=line.split(' ',1)[1].split(' >')[0]
-for skip in ('/noconfig ', '/lib:"%FW%" ', '/lib:"%FW%\\WPF" ', '/r:"%COMP%" ', 'Source\\', 'extras\\thumbnail\\'):
+for skip in ('%LP21% ', '/noconfig ', '/lib:"%FW%" ', '/lib:"%FW%\\WPF" ', '/r:"%COMP%" ', 'Source\\', 'extras\\thumbnail\\'):
     opts=opts.replace(skip,'')
 assert '%' not in opts and len(opts)<2000 and all(p.name in opts for p in inputs)
 def wide(s):return 'L'+json.dumps(s)
@@ -37,7 +37,7 @@ def resources():
     ico=(src/'Live.ico').read_bytes()
     cnt=struct.unpack_from('<H',ico,4)[0]
     group=ico[:6]
-    entries={3:{},14:{},24:{1:{1033:b'''<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><assemblyIdentity name="LivePhotoLab.Bootstrap" version="2.0.0.0" type="win32" processorArchitecture="amd64"/><trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo></assembly>'''}}}
+    entries={3:{},14:{},24:{1:{1033:b'''<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><assemblyIdentity name="LivePhotoLab.Bootstrap" version="2.1.0.10" type="win32" processorArchitecture="amd64"/><trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo></assembly>'''}}}
     for i in range(cnt):
         at=6+i*16
         size,pos=struct.unpack_from('<II',ico,at+8)
@@ -64,7 +64,7 @@ c+='\nstatic void clean_inputs(void){\n'+''.join('path(file,dir,'+wide('\\'+p.na
 Path('setup.c').write_text(c)
 run('gcc','-std=gnu17','-O2','-Wall','-fshort-wchar','-I.',f'-DINPUT_COUNT={len(inputs)}',
     str(root/'tests/setup_mock.c'),'-o','simulation')
-for case in range(8):run('./simulation',str(case))
+for case in range(10):run('./simulation',str(case))
 run('gcc',*'-std=gnu17 -Wall -Werror -fshort-wchar -Os -mabi=ms -mno-red-zone -maccumulate-outgoing-args -mno-sse -mno-mmx -fno-shrink-wrap -fno-builtin -ffreestanding -fno-stack-protector -fno-ident -fPIC -fvisibility=hidden -S'.split(),'setup.c','-o','code.s')
 a=Path('code.s').read_text()
 a=re.sub(r'(?m)^\s*\.(?:file|type|size|local|hidden|cfi_\w+|section\s+.note).*$', '',a)
@@ -104,7 +104,7 @@ assert not fun('TargetMachineEmitToFile',i,p,p,s,i,p)(mach,mod,b'code.obj',1,byr
 libs=[]
 for lib,syms in [
     ('KERNEL32','GetTempPathW GetWindowsDirectoryW GetFileAttributesW GetCommandLineW lstrcpyW lstrcatW lstrcmpW CreateDirectoryW RemoveDirectoryW DeleteFileW FindFirstFileW CreateFileW FindClose CloseHandle WriteFile CreateProcessW WaitForSingleObject GetExitCodeProcess ExitProcess'),
-    ('SHELL32','CommandLineToArgvW'),('USER32','MessageBoxW'),('OLE32','CoCreateGuid')]:
+    ('SHELL32','CommandLineToArgvW SHGetFolderPathW'),('USER32','MessageBoxW'),('OLE32','CoCreateGuid')]:
  Path('import.def').write_text('LIBRARY '+lib+'.dll\nEXPORTS\n'+'\n'.join(syms.split())+'\n')
  Path('exports.s').write_text('.text\n'+''.join('.globl '+n+'\n'+n+': ret\n' for n in syms.split()))
  run('as','exports.s','-o','exports.o')

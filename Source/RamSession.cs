@@ -21,14 +21,9 @@ internal sealed class RamSession:IDisposable {
     int size;
     string marker;
     internal string MountPoint {get;private set;}
-#if TRIAL21
-    internal ITrialDrive StreamDrive;
+    internal IAlbumDrive StreamDrive;
     internal bool Alive {get{return StreamDrive!=null?StreamDrive.Online:child!=null&&!child.HasExited;}}
-    const string NodeLimit="256";
-#else
-    internal bool Alive {get{return child!=null&&!child.HasExited;}}
     const string NodeLimit="32";
-#endif
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
     static extern IntPtr CreateJobObject(IntPtr attr,string name);
     [DllImport("kernel32.dll",SetLastError=true)]
@@ -134,9 +129,7 @@ internal sealed class RamSession:IDisposable {
         }
     }
     internal string Probe(string what,bool pixels){
-#if TRIAL21
         if(StreamDrive!=null)return StreamDrive.Stats;
-#endif
         bool ignored;
         return Probe(what,pixels,out ignored);
     }
@@ -172,9 +165,7 @@ internal sealed class RamSession:IDisposable {
         Motion.Log(what+"  "+result);return result;
     }
     public void Dispose(){
-#if TRIAL21
         if(StreamDrive!=null){StreamDrive.Dispose();StreamDrive=null;}
-#endif
         if(job!=IntPtr.Zero){CloseHandle(job);job=IntPtr.Zero;}
         if(child!=null){
             try{Motion.Log(child.WaitForExit(4000)?"本次 MEMFS 进程已退出。":"仍在等待 MEMFS 结束。");}

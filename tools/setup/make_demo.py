@@ -1,9 +1,9 @@
 """Create an original numbered, silent mixed album with LIVP pairs at page boundaries."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-import zipfile,subprocess,tempfile
-root=Path(__file__).resolve().parents[1]/'Demo'
-root.mkdir(exist_ok=True)
+import sys,zipfile,subprocess,tempfile
+root=Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).resolve().parents[2]/'build'/'Demo'
+root.mkdir(parents=True,exist_ok=False)
 def make(i):
     ext='livp' if (i%4==0 or i in [1,13,25,30]) else 'jpg' if i%2 else 'png'
     f=root/('%02d.%s'%(i,ext))
@@ -19,6 +19,7 @@ def make(i):
         with tempfile.TemporaryDirectory() as td,zipfile.ZipFile(f,'w',zipfile.ZIP_DEFLATED) as z:
             for suffix in ('jpg','mov'):
                 p=Path(td)/('Live.'+suffix)
-                render(p,suffix=='mov');z.write(p,p.name)
+                render(p,suffix=='mov')
+                z.writestr(zipfile.ZipInfo(p.name,(2026,12,30,0,0,0)),p.read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
     else:render(f,False)
 with ThreadPoolExecutor(max_workers=3) as pool:list(pool.map(make,range(1,31)))

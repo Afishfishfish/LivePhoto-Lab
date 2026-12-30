@@ -181,6 +181,34 @@ namespace LivePhotoLab {
         public static int Main() {
             try {
                 Navigation();
+                var large=new Album();
+                for(int i=0;i<2000;i++)large.Paths.Add(large.PreviewName("样片.livp",i,@"C:\Album"));
+                var reversed=large.Paths.ToArray();
+                Array.Reverse(reversed);
+                Require(QuietAlbum.FindStart(large.Paths,large.Paths[12],reversed)==1987,"2000-item selection");
+                reversed[0]=reversed[1];
+                Require(QuietAlbum.FindStart(large.Paths,large.Paths[12],reversed)<0,"duplicate entry rejected");
+                var pic=Motion.CheckSample();
+                var sample=new Snapshot{Sample=pic,Size=pic.Length};
+                var cache=new AlbumCache(1024*1024);
+                IntPtr dst=System.Runtime.InteropServices.Marshal.AllocHGlobal(2);
+                try{
+                    Require(cache.Copy(sample,(ulong)pic.Length,2,dst)==0,"stream EOF");
+                    Require(cache.Copy(sample,(ulong)pic.Length-1,2,dst)==1,"stream final byte");
+                    Require(cache.Copy(sample,(ulong)pic.Still.Length-1,2,dst)==2&&
+                        System.Runtime.InteropServices.Marshal.ReadByte(dst,0)==pic.Still[pic.Still.Length-1]&&
+                        System.Runtime.InteropServices.Marshal.ReadByte(dst,1)==pic.Movie[0],"cover/movie boundary");
+                    var first=Snapshot.Scan(Path.GetFullPath(@"examples\LIVE-H264.livp"));
+                    var second=Snapshot.Scan(Path.GetFullPath(@"Source\Sample.livp"));
+                    var lru=new AlbumCache(Math.Max(first.Size,second.Size));
+                    Require(lru.Copy(first,0,2,dst)==2&&lru.Copy(second,0,2,dst)==2&&lru.Count==1,"LRU eviction");
+                    Require(lru.Copy(first,0,2,dst)==2&&lru.Loads==3,"evicted item reload");
+                    Require(cache.Copy(sample,0,2,dst)==2&&System.Runtime.InteropServices.Marshal.ReadByte(dst,0)==255,"reverse read");
+                }finally{System.Runtime.InteropServices.Marshal.FreeHGlobal(dst);}
+                const string tag="/Afishfishfish/LivePhoto-Lab/releases/tag/v2.2.0";
+                Require(ReleaseCheck.VersionFromLocation(tag)==new Version(2,2,0),"stable release");
+                Require(ReleaseCheck.VersionFromLocation(tag+"-rc.1")==null&&
+                    ReleaseCheck.VersionFromLocation("https://example.org"+tag)==null,"ignore prereleases and other hosts");
                 FileOperations();
                 Photo hevc;
                 using (var data = Assembly.GetExecutingAssembly().GetManifestResourceStream("Test.livp"))

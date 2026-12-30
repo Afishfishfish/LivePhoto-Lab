@@ -14,13 +14,13 @@ jobs:
       - name: Compile the app and run offline C# tests
         shell: cmd
         run: call tools\build.cmd test
-      - name: Verify embedded resources and prepare Windows setup
+      - name: Verify embedded resources without requiring a WinFsp driver
         shell: pwsh
         run: |
           $app = Start-Process .\build\LivePhotoLab2.exe -ArgumentList '--verify' -Wait -PassThru
           if ($app.ExitCode) { throw 'Embedded resource check failed' }
           New-Item -ItemType Directory build\Windows-x64
-          Copy-Item build\LivePhotoLab2.exe build\Windows-x64\Setup20.exe
+          Copy-Item build\LivePhotoLab2.exe build\Windows-x64\Setup21.exe
           Copy-Item LICENSE,NOTICE.md,README.txt build\Windows-x64
       - name: Check Visual Studio project
         shell: pwsh
@@ -32,7 +32,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: LivePhotoLab-managed-setup-x64
+          name: LivePhotoLab-offline-check-no-driver
           path: build/Windows-x64
   portable:
     runs-on: ubuntu-latest

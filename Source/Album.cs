@@ -8,12 +8,8 @@ using System.Windows.Forms;
 namespace LivePhotoLab {
 // Every page is a separate, short-lived directory.
 internal sealed class Album {
-#if TRIAL21
-    internal const int PageSize=128, Budget=128*Photo.MB; // MEMFS fallback only
+    internal const int PageSize=12, Budget=128*Photo.MB; // MEMFS fallback only
     internal readonly Dictionary<string,int> Positions=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
-#else
-    internal const int PageSize=12, Budget=128*Photo.MB;
-#endif
     internal readonly string Key="["+Guid.NewGuid().ToString("N").Substring(0,8)+"]";
     internal readonly List<string> Paths=new List<string>();
     internal string Previous, Next, Selected;
@@ -41,11 +37,7 @@ internal sealed class Album {
     }
     // A shared sequence keeps stills between motion photos even for equal stems.
     internal string PreviewName(string file,int index,string mount){
-#if TRIAL21
         string prefix="MVIMG_"+(index+1).ToString("D8",System.Globalization.CultureInfo.InvariantCulture)+"_";
-#else
-        string prefix="MVIMG_"+(index+1).ToString("D2",System.Globalization.CultureInfo.InvariantCulture)+"_";
-#endif
         string suffix=" "+Key+(IsLivp(file)?".MP.jpg":Path.GetExtension(file));
         string stem=Path.GetFileNameWithoutExtension(file);
         int room=248-mount.Length-1-prefix.Length-suffix.Length;
@@ -129,7 +121,6 @@ internal sealed class Album {
     }
     internal int IndexInTitle(string title){
         if(title.IndexOf(Key,StringComparison.OrdinalIgnoreCase)<0)return -1;
-#if TRIAL21
         if(Positions.Count>0){
             int start=title.IndexOf("MVIMG_",StringComparison.OrdinalIgnoreCase);
             int end=title.LastIndexOf(Key,StringComparison.OrdinalIgnoreCase);
@@ -137,7 +128,6 @@ internal sealed class Album {
             if(start>=0&&end>start&&Positions.TryGetValue(title.Substring(start,end+Key.Length-start),out offset))return offset;
             return -1;
         }
-#endif
         for(int i=0;i<Paths.Count;i++){
             string name=Path.GetFileName(Paths[i]);
             // Match the sequence and original stem through the session marker.

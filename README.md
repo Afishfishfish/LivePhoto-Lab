@@ -1,3 +1,5 @@
+> **开发分支 · [2.1 RC1 试用与升级](docs/RELEASE-v2.1.0-rc.1.md)**。此处源码含按需浏览。下方下载与图示仍对应已发布的 2.0.0。
+
 <p align="center"><strong>简体中文</strong> &nbsp; · &nbsp; <a href="README.en.md">English</a></p>
 
 <img src="docs/media/banner-zh.jpg" alt="LivePhoto Lab · 在微软「照片」里播放 LIVP 实况照片" width="100%">

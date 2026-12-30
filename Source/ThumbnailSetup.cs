@@ -84,7 +84,7 @@ internal static class ThumbnailSetup {
     }
     static void Apply(){
         byte[] payload=Payload();
-        using(var k=Root.OpenSubKey(State))if(k!=null)throw new IOException("已有 2.0 缩略图记录，请先检查或移除组件。");
+        using(var k=Root.OpenSubKey(State))if(k!=null)throw new IOException("已有 2.x 缩略图记录，请先检查或移除组件。");
         using(var k=Root.OpenSubKey(Class))if(k!=null)throw new IOException("该机器已有相同组件类，未覆盖。");
         foreach(string k in Associations)if(Read(k,"")!=null)throw new IOException("发现已有的整机缩略图处理器，未覆盖。");
         if(Directory.Exists(Folder)||File.Exists(Folder))throw new IOException("安装目录已有文件，未覆盖。");
@@ -122,7 +122,7 @@ internal static class ThumbnailSetup {
             }
             return 0;
         }catch(Exception ex){
-            MessageBox.Show(ex.Message+"\n错误码 0x"+ex.HResult.ToString("X8"),"LivePhoto Lab 2.0",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            MessageBox.Show(ex.Message+"\n错误码 0x"+ex.HResult.ToString("X8"),"LivePhoto Lab 2.1",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             return 1;
         }
     }

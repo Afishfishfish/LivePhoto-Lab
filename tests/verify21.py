@@ -1,8 +1,9 @@
 """Run portable fixture checks and independently verify range arithmetic."""
-import io,zipfile,re,subprocess as sp,hashlib,struct,random
+import sys,zipfile,re,subprocess as sp,hashlib,struct,random
 from pathlib import Path
 base=Path(__file__).resolve().parents[1]
-files=sorted((base/'Demo').glob('*'))
+folder=Path(sys.argv[1]) if len(sys.argv)>1 else base/'build'/'Demo'
+files=sorted(folder.glob('*'))
 assert len(files)==30
 rng=random.Random(21)
 count=0
@@ -15,6 +16,7 @@ for i,p in enumerate(files,1):
             jpg=z.read('Live.jpg')
             mov=z.read('Live.mov')
             assert mov[4:12]==b'ftypqt  ' and jpg[:2]==b'\xff\xd8' and jpg[-2:]==b'\xff\xd9'
+            sp.run(['ffmpeg','-v','error','-xerror','-i','pipe:0','-f','null','-'],input=jpg,check=True)
             pos=2
             while jpg[pos]==255 and 224<=jpg[pos+1]<=239:
                 pos+=2+int.from_bytes(jpg[pos+2:pos+4],'big')
@@ -37,8 +39,8 @@ for i,p in enumerate(files,1):
     else:sp.run(['ffmpeg','-v','error','-xerror','-i',p,'-f','null','-'],check=True)
 assert count==11
 print('30 samples decoded, 11 LIVP,',count*1006,'independent range checks')
-code=(base/'preview21/Run.cmd').read_text('ascii')
-for f in re.findall(r'(?:Source|preview21)\\[a-zA-Z0-9]+\.cs',code):
+code=(base/'01-Install.cmd').read_text('ascii')
+for f in re.findall(r'Source\\[a-zA-Z0-9]+\.cs',code):
     assert (base/f.replace('\\','/')).exists()
 for p in (base/'Source').glob('*.cs'):assert 'Source\\'+p.name in code
 assert 'push ' not in code and 'Remove-Appx' not in code
