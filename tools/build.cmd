@@ -3,7 +3,7 @@ setlocal
 pushd "%~dp0.." || exit /b 1
 chcp 65001 >nul
 if not exist build mkdir build
-echo Building LivePhoto Lab 2.1 RC1 ...
+echo Building LivePhoto Lab 2.1.0 ...
 set "FW=%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319"
 set "CSC=%FW%\csc.exe"
 set "GAC=%SystemRoot%\Microsoft.NET\assembly\GAC_MSIL"

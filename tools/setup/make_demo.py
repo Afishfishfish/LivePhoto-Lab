@@ -20,6 +20,6 @@ def make(i):
             for suffix in ('jpg','mov'):
                 p=Path(td)/('Live.'+suffix)
                 render(p,suffix=='mov')
-                z.writestr(zipfile.ZipInfo(p.name,(2026,12,30,0,0,0)),p.read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
+                z.writestr(zipfile.ZipInfo(p.name,(2026,12,31,0,0,0)),p.read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
     else:render(f,False)
 with ThreadPoolExecutor(max_workers=3) as pool:list(pool.map(make,range(1,31)))

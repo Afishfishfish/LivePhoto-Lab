@@ -30,7 +30,7 @@ internal sealed class PhotoWatch:ApplicationContext {
     long lostSince=-1,hiddenSince=-1;
     internal PhotoWatch(RamSession session,string key,string path,Album album){
         this.session=session;this.key=key;this.path=path;this.album=album;
-        icon.Text="LivePhoto Lab 2.1 RC1 · "+key;
+        icon.Text="LivePhoto Lab 2.1.0 · "+key;
         try{icon.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Information;}catch{icon.Icon=SystemIcons.Information;}
         menu.Items.Add(album==null?"单张预览":(session.StreamDrive==null?"兼容预载":"按需浏览")+" · "+album.Paths.Count+" 张").Enabled=false;
         if(session.StreamDrive!=null){

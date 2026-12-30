@@ -104,7 +104,7 @@ internal static partial class Install {
             new Field(Cap+@"\FileAssociations",".livp",Id),
             new Field(RegApps,Name,Cap),new Field(OpenWith,Id,""),
             new Field(Uninst,"DisplayName",Title+" · 实况照片"),
-            new Field(Uninst,"DisplayVersion","2.1.0-rc.1"),new Field(Uninst,"DisplayIcon",IconPath),
+            new Field(Uninst,"DisplayVersion","2.1.0"),new Field(Uninst,"DisplayIcon",IconPath),
             new Field(Uninst,"InstallLocation",Dir),new Field(Uninst,"UninstallString",UninstCmd),
             new Field(Uninst,"NoModify",1),new Field(Uninst,"NoRepair",1)
         };
@@ -188,7 +188,15 @@ internal static partial class Install {
     }
     // Only these exact presentation values may migrate. The ProgID, open
     // command, installation path and Windows UserChoice are never reassigned.
-    static string PriorValue(Field f){
+    // RC1 already uses the final names and commands. Only its version may change.
+    internal static bool IsRc1(int major,int minor,int build,int revision){
+        return major==2&&minor==1&&build==0&&revision==10;
+    }
+    internal static string RcField(string path,string key){
+        return path==Uninst&&key=="DisplayVersion"?"2.1.0-rc.1":null;
+    }
+    static string PriorValue(Field f,bool rc1){
+        if(rc1)return RcField(f.Path,f.Key);
         if(f.Path==Menu&&f.Key=="")return "仅播放这一张 · 2.0";
         if(f.Path==Browse&&f.Key=="")return "连续浏览同目录实况 · 2.0";
         if(f.Path==Uninst&&f.Key=="DisplayName")return PriorName+" · 实况照片";
@@ -197,8 +205,8 @@ internal static partial class Install {
         if(f.Path==App&&f.Key=="FriendlyAppName")return PriorName;
         return null;
     }
-    static void Swap(Field field,bool forward){
-        string old=PriorValue(field),desired=(string)field.Data;
+    static void Swap(Field field,bool forward,bool rc1){
+        string old=PriorValue(field,rc1),desired=(string)field.Data;
         using(var key=Registry.CurrentUser.OpenSubKey(field.Path,true)){
             if(key==null||key.GetValueKind(field.Key)!=RegistryValueKind.String||
                 !Object.Equals(key.GetValue(field.Key,null,RegistryValueOptions.DoNotExpandEnvironmentNames),forward?old:desired))
@@ -239,6 +247,7 @@ internal static partial class Install {
             var records=Fields(previous);
             var installed=FileVersionInfo.GetVersionInfo(Exe);
             bool legacy=installed.FileMajorPart==2&&installed.FileMinorPart==0;
+            bool rc1=IsRc1(installed.FileMajorPart,installed.FileMinorPart,installed.FileBuildPart,installed.FilePrivatePart);
             bool migrate=legacy&&BetaMenu();
             var oldApp=new Field(RegApps,PriorName,Cap);
             bool unregister=legacy&&Object.Equals(Get(RegApps,PriorName),Cap);
@@ -249,7 +258,7 @@ internal static partial class Install {
                 object data=Get(existing.Path,existing.Key);
                 if(data==null)missing.Add(existing);
                 else if(!Object.Equals(data,existing.Data)){
-                    if(legacy&&Object.Equals(data,PriorValue(existing)))edits.Add(existing);
+                    if((legacy||rc1)&&Object.Equals(data,PriorValue(existing,rc1)))edits.Add(existing);
                     else throw new IOException("本版注册项已被其他程序修改，未覆盖。");
                 }
             }
@@ -258,7 +267,7 @@ internal static partial class Install {
             bool changed=false,removed=false;
             try{
                 foreach(var v in missing){v.Add();repaired.Add(v);}
-                foreach(var v in edits){Swap(v,true);swapped.Add(v);}
+                foreach(var v in edits){Swap(v,true,rc1);swapped.Add(v);}
                 if(migrate){ChangeMenu(true);changed=true;}
                 if(unregister){oldApp.Undo();removed=Get(RegApps,PriorName)==null;}
                 VerifyFields(records);
@@ -267,7 +276,7 @@ internal static partial class Install {
             }catch{
                 if(removed)oldApp.Add();
                 if(changed)ChangeMenu(false);
-                for(int i=swapped.Count-1;i>=0;--i)Swap(swapped[i],false);
+                for(int i=swapped.Count-1;i>=0;--i)Swap(swapped[i],false,rc1);
                 for(int i=repaired.Count-1;i>=0;--i)repaired[i].Undo();
                 throw;
             }
@@ -325,7 +334,14 @@ internal static partial class Install {
             new Field(Menu,"",OldMenuTitle).Undo();
             new Field(Menu+@"\command","",Command).Undo();
         }
-        Drop(Fields(hash));
+        var removal=Fields(hash);
+        if(IsRc1(actual.FileMajorPart,actual.FileMinorPart,actual.FileBuildPart,actual.FilePrivatePart)){
+            foreach(var field in removal){
+                string prior=RcField(field.Path,field.Key);
+                if(prior!=null)field.Data=prior;
+            }
+        }
+        Drop(removal);
         try{ReleaseCheck.Enabled=false;}catch{}
         if(!fromApp){
             File.Delete(Exe);File.Delete(RemoveFile);

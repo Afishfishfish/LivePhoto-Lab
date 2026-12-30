@@ -7,10 +7,10 @@ using System.Windows.Forms;
 using System.Globalization;
 using System.Diagnostics;
 using System.Security.Cryptography;
-[assembly: AssemblyInformationalVersion("2.1.0-rc.1")]
-[assembly: AssemblyTitle("LivePhoto Lab 2.1 RC1")]
-[assembly: AssemblyFileVersion("2.1.0.10")]
-[assembly: AssemblyVersion("2.1.0.10")]
+[assembly: AssemblyInformationalVersion("2.1.0")]
+[assembly: AssemblyTitle("LivePhoto Lab 2.1.0")]
+[assembly: AssemblyFileVersion("2.1.0.11")]
+[assembly: AssemblyVersion("2.1.0.11")]
 namespace LivePhotoLab {
 static class Motion {
     static readonly byte[] Prefix=Encoding.ASCII.GetBytes("http://ns.adobe.com/xap/1.0/\0");

@@ -10,11 +10,11 @@ here=Path(__file__).resolve().parent
 root=here.parents[1]
 build=root/'build'
 sp.run([sys.executable,str(here/'build.py')],check=True)
-app=build/'LivePhotoLab-2.1.0-rc.1-x64.exe'
-dest=build/'LivePhoto-Lab-v2.1.0-rc.1-Windows-x64.zip'
+app=build/'LivePhotoLab-2.1.0-x64.exe'
+dest=build/'LivePhoto-Lab-v2.1.0-Windows-x64.zip'
 
 def add(archive,name,data):
-    item=zipfile.ZipInfo(name,(2026,12,30,0,0,0))
+    item=zipfile.ZipInfo(name,(2026,12,31,0,0,0))
     item.external_attr=0o100644<<16
     archive.writestr(item,data,compress_type=zipfile.ZIP_DEFLATED)
 

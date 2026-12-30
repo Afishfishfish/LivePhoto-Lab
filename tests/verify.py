@@ -182,12 +182,12 @@ class Checks(unittest.TestCase):
         setup=(SRC/"Install.cs").read_text("utf-8-sig")
         motion=(SRC/"Motion.cs").read_text("utf-8-sig")
         dashboard=(SRC/"Dashboard.cs").read_text("utf-8-sig")
-        self.assertIn('AssemblyInformationalVersion("2.1.0-rc.1")',motion)
+        self.assertIn('AssemblyInformationalVersion("2.1.0")',motion)
         for attr in ('FileVersion','Version'):
             version=re.search(r'Assembly'+attr+r'\("([0-9.]+)"\)',motion)[1]
-            self.assertEqual(tuple(map(int,version.split('.'))),(2,1,0,10))
-        self.assertIn('version.FilePrivatePart==10',dashboard)
-        self.assertIn('new Field(Uninst,"DisplayVersion","2.1.0-rc.1")',setup)
+            self.assertEqual(tuple(map(int,version.split('.'))),(2,1,0,11))
+        self.assertIn('version.FilePrivatePart==11',dashboard)
+        self.assertIn('new Field(Uninst,"DisplayVersion","2.1.0")',setup)
         self.assertIn('Same(proc.MainModule.FileName,Exe)',setup)
         self.assertNotIn('.Kill()',setup)
         self.assertIn('File.Replace(backup,Exe,null)',setup)
@@ -195,19 +195,31 @@ class Checks(unittest.TestCase):
         self.assertLess(apply.index('RequireIdle();'),apply.index('Update(previous,next)'))
         self.assertIn('RequireIdle();',apply[apply.index('static int Remove()'):])
 
-        for guard in ('legacy&&Object.Equals(data,PriorValue(existing))','VerifyFields(records);',
-                      'Swap(swapped[i],false)','const string Id="LivePhotoLab.Photos.20"',
+        for guard in ('(legacy||rc1)&&Object.Equals(data,PriorValue(existing,rc1))','VerifyFields(records);',
+                      'Swap(swapped[i],false,rc1)','const string Id="LivePhotoLab.Photos.20"',
                       'const string FileName="LivePhotoLab2.exe"','oldApp.Undo()','if(removed)oldApp.Add()'):
             self.assertIn(guard,setup)
         update=setup[setup.index('static void Update('):setup.index('static bool BetaMenu()')]
         self.assertLess(update.index('VerifyInstalledProgram();'),update.index('File.Delete(backup)'))
         self.assertIn('arg=="--verify-installed"',motion)
 
-    def test_rc_distribution(self):
-        for file in ('tools/setup/package.py','docs/RELEASE-v2.1.0-rc.1.md','README.txt'):
+    def test_rc1_to_stable(self):
+        setup=(SRC/"Install.cs").read_text()
+        self.assertIn('major==2&&minor==1&&build==0&&revision==10',setup)
+        self.assertIn('path==Uninst&&key=="DisplayVersion"?"2.1.0-rc.1":null',setup)
+        self.assertIn('if(rc1)return RcField(f.Path,f.Key);',setup)
+        self.assertIn('Swap(v,true,rc1);',setup)
+        self.assertIn('string prior=RcField(field.Path,field.Key);',setup)
+        self.assertIn('Drop(removal);',setup)
+        self.assertIn('old=PriorValue(field,rc1)',setup)
+        self.assertIn('CompareTo(new Version(2,1,0))>0',(SRC/"ReleaseCheck.cs").read_text())
+        self.assertIn('升级到 2.1.0 正式版',(SRC/"Dashboard.cs").read_text())
+
+    def test_distribution(self):
+        for file in ('tools/setup/package.py','docs/RELEASE-v2.1.0.md','README.txt'):
             body=(ROOT/file).read_text()
-            self.assertIn('LivePhotoLab-2.1.0-rc.1-x64.exe',body)
-            self.assertIn('LivePhoto-Lab-v2.1.0-rc.1-Windows-x64.zip',body)
+            self.assertIn('LivePhotoLab-2.1.0-x64.exe',body)
+            self.assertIn('LivePhoto-Lab-v2.1.0-Windows-x64.zip',body)
         motion=(SRC/'Motion.cs').read_text()
         self.assertLess(motion.index('Continuous.Show(file)'),motion.rindex('Picture image=ReadPreview(file)'))
         self.assertNotIn('ReleaseCheck.',motion)
@@ -220,9 +232,9 @@ class Checks(unittest.TestCase):
         self.assertIn('new AlbumCache(128*Photo.MB)',drive)
 
     def test_release_links(self):
-        exe='LivePhotoLab-2.0.0-x64.exe'
-        asset='LivePhoto-Lab-v2.0.0-Windows-x64.zip'
-        for file in ('README.md','README.en.md','docs/RELEASE-v2.0.0.md'):
+        exe='LivePhotoLab-2.1.0-x64.exe'
+        asset='LivePhoto-Lab-v2.1.0-Windows-x64.zip'
+        for file in ('README.md','README.en.md','docs/RELEASE-v2.1.0.md'):
             body=(ROOT/file).read_text()
             self.assertIn(exe,body)
             self.assertIn(asset,body)

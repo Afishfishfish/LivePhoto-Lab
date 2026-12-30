@@ -50,7 +50,7 @@ internal static partial class Install {
         internal Dashboard(){
             SuspendLayout();
             AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-            Text="LivePhoto Lab  ·  2.1 RC1";
+            Text="LivePhoto Lab  ·  2.1.0";
             ClientSize=new Size(612,608);
             Font=new Font("Microsoft YaHei UI",9.5f);
             BackColor=Color.FromArgb(245,249,249);
@@ -58,7 +58,7 @@ internal static partial class Install {
             MaximizeBox=false;MinimizeBox=true;
             Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Line(26,14,438,48,"LivePhoto Lab",ink,22,true);
-            Line(440,22,150,32,"v2.1 RC1   /   x64",teal,11,true);
+            Line(440,22,150,32,"v2.1.0   /   x64",teal,11,true);
             Line(28,62,564,30,"双击本地 LIVP，用微软「照片」在同一窗口浏览实况和普通照片。",ink,10,false);
             status=Line(28,104,558,32,"",teal,11,true);
             Line(28,137,558,28,Dir,Color.DimGray,9,false);
@@ -115,18 +115,19 @@ internal static partial class Install {
         }
         void Scan(){
             bool owned=Owned(),native=ThumbnailSetup.Owned(),other=Thumbnail();
-            bool prior=false;
+            bool prior=false,rc1=false;
             status.Text=owned?(Current()?"已安装  ·  已设为 LIVP 默认应用":"已安装  ·  尚未设为 LIVP 默认应用"):"尚未安装  ·  当前用户";
             if(owned&&File.Exists(Exe)){
                 try{
                     var version=FileVersionInfo.GetVersionInfo(Exe);
                     prior=version.FileMajorPart==2&&version.FileMinorPart==0;
+                    rc1=Install.IsRc1(version.FileMajorPart,version.FileMinorPart,version.FileBuildPart,version.FilePrivatePart);
                     bool currentBuild=version.FileMajorPart==2&&version.FileMinorPart==1&&
-                        version.FileBuildPart==0&&version.FilePrivatePart==10;
-                    status.Text+=currentBuild?"  ·  v2.1 RC1":"  ·  内部版本 "+version.FileVersion;
+                        version.FileBuildPart==0&&version.FilePrivatePart==11;
+                    status.Text+=rc1?"  ·  2.1 RC1":currentBuild?"  ·  v2.1.0":"  ·  内部版本 "+version.FileVersion;
                 }catch(IOException){}catch(UnauthorizedAccessException){}catch(System.ComponentModel.Win32Exception){}
             }
-            install.Text=prior?"从 2.0 升级到 2.1":owned?"更新或修复 2.1":"安装 2.1";
+            install.Text=rc1?"升级到 2.1.0 正式版":prior?"从 2.0 升级到 2.1":owned?"更新或修复 2.1":"安装 2.1";
             remove.Enabled=owned&&!prior;defaults.Enabled=owned&&!prior;
             bool mem=true;
             try{RamSession.Locate();}catch(RamError){mem=false;}

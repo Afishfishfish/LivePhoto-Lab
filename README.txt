@@ -1,9 +1,9 @@
-﻿LivePhoto Lab 2.1 RC1   |   Windows 11 x64
-LivePhoto-Lab-v2.1.0-rc.1-Windows-x64.zip
-本地候选版，安装和升级仍待 Windows 实机验收。
+﻿LivePhoto Lab 2.1.0   |   Windows 11 x64
+LivePhoto-Lab-v2.1.0-Windows-x64.zip
+正式版   |   2026-12-31
 
 先试用
-1. 完整解压到本地普通文件夹。双击 LivePhotoLab-2.1.0-rc.1-x64.exe。
+1. 完整解压到本地普通文件夹。双击 LivePhotoLab-2.1.0-x64.exe。
    源码包可运行 01-Install.cmd 打开面板，Demo 随 Windows 版提供。
 2. 需要微软「照片」作为 JPG 默认应用，以及 WinFsp 的 Developer 功能。
    若已检测到按需组件和 MEMFS，无需重装。缺少时访问 https://winfsp.dev/rel/
@@ -15,7 +15,7 @@ LivePhoto-Lab-v2.1.0-rc.1-Windows-x64.zip
 安装与升级
 1. 关闭 2.0、2.1 和便携版的预览窗口。等约 15 秒，确认对应托盘图标已消失。
 2. 已装正式版 2.0 可直接点「从 2.0 升级到 2.1」，无需提前卸载。
-   新用户点「安装 2.1」。安装器未签名，将调用系统自带 .NET Framework 编译器。
+   已装 2.1 RC1 点「升级到 2.1.0 正式版」，无需卸载。新用户点「安装 2.1」。安装器未签名，将调用系统自带 .NET Framework 编译器。
    主程序只安装到当前账户，路径沿用 %LOCALAPPDATA%\LivePhotoLab\Photos20。
    可选的整机缩略图需另行授权，已有缩略图可保留。无需修改商店或卸载 WinFsp。
 3. 安装完成点「自检」。若 Windows 提示，给 .livp 选择 LivePhoto Lab 2.1 并点「始终」。

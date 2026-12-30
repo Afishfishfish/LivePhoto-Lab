@@ -5,7 +5,7 @@ import subprocess as sp
 import re, os, hashlib, json, tempfile, struct, shutil
 here=Path(__file__).resolve().parent
 root=here.parents[1]
-dest=root/'build'/'LivePhotoLab-2.1.0-rc.1-x64.exe'
+dest=root/'build'/'LivePhotoLab-2.1.0-x64.exe'
 temp=tempfile.TemporaryDirectory(prefix="livp-setup-")
 os.chdir(temp.name)
 def run(*args):sp.run(args,check=True)
@@ -37,7 +37,7 @@ def resources():
     ico=(src/'Live.ico').read_bytes()
     cnt=struct.unpack_from('<H',ico,4)[0]
     group=ico[:6]
-    entries={3:{},14:{},24:{1:{1033:b'''<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><assemblyIdentity name="LivePhotoLab.Bootstrap" version="2.1.0.10" type="win32" processorArchitecture="amd64"/><trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo></assembly>'''}}}
+    entries={3:{},14:{},24:{1:{1033:b'''<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><assemblyIdentity name="LivePhotoLab.Bootstrap" version="2.1.0.11" type="win32" processorArchitecture="amd64"/><trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo></assembly>'''}}}
     for i in range(cnt):
         at=6+i*16
         size,pos=struct.unpack_from('<II',ico,at+8)

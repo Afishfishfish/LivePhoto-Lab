@@ -52,11 +52,11 @@ internal static class ReleaseCheck {
                 button.BeginInvoke((MethodInvoker)delegate{
                     if(button.IsDisposed)return;
                     button.Enabled=true;
-                    bool newer=latest!=null&&latest.CompareTo(new Version(2,1,0))>=0;
+                    bool newer=latest!=null&&latest.CompareTo(new Version(2,1,0))>0;
                     button.Text=newer?"查看 v"+latest:"检查更新";
                     if(!interactive)return;
                     string note=latest==null?"未取得 GitHub 最新正式版信息。":
-                        "GitHub 最新正式版为 v"+latest+"。"+(newer?"可查看正式版。":"当前安装器为 2.1 RC1。");
+                        "GitHub 最新正式版为 v"+latest+"。"+(newer?"有新版本可用。":"当前安装器为 2.1.0。");
                     if(MessageBox.Show(note+"\n要打开项目发布页吗？","LivePhoto Lab",MessageBoxButtons.YesNo,
                         MessageBoxIcon.Information,MessageBoxDefaultButton.Button2)==DialogResult.Yes){
                         try{Open();}catch(Exception){MessageBox.Show(Address);}

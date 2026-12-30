@@ -181,6 +181,11 @@ namespace LivePhotoLab {
         public static int Main() {
             try {
                 Navigation();
+                const string uninstall=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\LivePhotoLab.Photos20";
+                Require(Install.IsRc1(2,1,0,10)&&!Install.IsRc1(2,1,0,11)&&!Install.IsRc1(2,0,0,6),"RC1 build gate");
+                Require(Install.RcField(uninstall,"DisplayVersion")=="2.1.0-rc.1"&&
+                        Install.RcField(uninstall,"DisplayName")==null&&
+                        Install.RcField(uninstall+"2","DisplayVersion")==null,"RC1 field allowlist");
                 var large=new Album();
                 for(int i=0;i<2000;i++)large.Paths.Add(large.PreviewName("样片.livp",i,@"C:\Album"));
                 var reversed=large.Paths.ToArray();
