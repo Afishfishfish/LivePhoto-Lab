@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <title>LivePhoto Lab</title>
+  <g fill="none" stroke="#72f2d6" stroke-width="7">
+    <circle cx="60" cy="60" r="52" pathLength="64" stroke-dasharray="1.02 .98"/>
+    <circle cx="60" cy="60" r="38.5"/>
+  </g>
+  <path fill="#fff" d="M49 42Q49 39 52 41L80 58Q83 60 80 62L52 79Q49 81 49 78Z"/>
+</svg>
