@@ -30,9 +30,22 @@ internal sealed class PhotoWatch:ApplicationContext {
     long lostSince=-1,hiddenSince=-1;
     internal PhotoWatch(RamSession session,string key,string path,Album album){
         this.session=session;this.key=key;this.path=path;this.album=album;
+#if TRIAL21
+        icon.Text="LivePhoto Lab 2.1 测试 · "+key;
+#else
         icon.Text="实况照片 2.0 · "+key;
+#endif
         try{icon.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Information;}catch{icon.Icon=SystemIcons.Information;}
+#if TRIAL21
+        menu.Items.Add((session.StreamDrive==null?"兼容预载":"按需浏览")+" · "+album.Paths.Count+" 张").Enabled=false;
+        if(session.StreamDrive!=null){
+            var usage=new ToolStripMenuItem("读取统计"){Enabled=false};
+            menu.Items.Add(usage);
+            menu.Opening+=delegate{usage.Text=session.StreamDrive.Stats;};
+        }
+#else
         menu.Items.Add(album==null?"原视频模式":(album.Quiet?"后台相册 · ":"兼容浏览 · ")+album.Paths.Count+" 张").Enabled=false;
+#endif
         if(album!=null){
             menu.Items.Add(stateInfo);
             menu.Items.Add("在资源管理器定位本组",null,delegate{
@@ -41,7 +54,11 @@ internal sealed class PhotoWatch:ApplicationContext {
             });
             album.Populate(menu);
         }
+#if TRIAL21
+        menu.Items.Add("查看预览信息",null,delegate{Inspect();});
+#else
         menu.Items.Add(album==null?"检查预览文件":"检查最初选中的预览",null,delegate{Inspect();});
+#endif
         menu.Items.Add("释放本次预览的内存",null,delegate{StopManually();});
         icon.ContextMenuStrip=menu;
         icon.DoubleClick+=delegate{Inspect();};icon.Visible=true;

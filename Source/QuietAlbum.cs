@@ -94,7 +94,7 @@ internal sealed class QuietAlbum : IDisposable {
     }
     // Require exactly the page we published. The Shell may enumerate it in a different order.
     internal static int FindStart(List<string> expected,string selected,string[] actual){
-        if(actual.Length!=expected.Count||actual.Length==0||actual.Length>Album.PageSize)return -1;
+        if(actual.Length!=expected.Count||actual.Length==0)return -1;
         var pending=new HashSet<string>(expected,StringComparer.OrdinalIgnoreCase);
         int result=-1;
         for(int i=0;i<actual.Length;i++){
@@ -148,7 +148,8 @@ internal sealed class QuietAlbum : IDisposable {
             step="读取相册";
             var elapsed=Stopwatch.StartNew();
             Guid id=typeof(IView).GUID;
-            while(elapsed.ElapsedMilliseconds<5000){
+            int timeout=album.Paths.Count>12?30000:5000;
+            while(elapsed.ElapsedMilliseconds<timeout){
                 // Only the private control exists at this point; pump Shell enumeration
                 // before the tray's regular message loop starts.
                 Application.DoEvents();
@@ -158,7 +159,7 @@ internal sealed class QuietAlbum : IDisposable {
                     if(browser.GetCurrentView(ref id,out view)!=0||view==null)continue;
                     if(!Select(view,album,ref step))continue;
                     VerifyHandler(path);
-                    if(elapsed.ElapsedMilliseconds>=5000)break;
+                    if(elapsed.ElapsedMilliseconds>=timeout)break;
                     step="打开照片";
                     attempted=true;
                     int hr=view.InvokeVerbOnSelection("open");

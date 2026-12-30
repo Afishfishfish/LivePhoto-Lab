@@ -7,12 +7,19 @@ using System.Windows.Forms;
 using System.Globalization;
 using System.Diagnostics;
 using System.Security.Cryptography;
+#if !TRIAL21
 [assembly: AssemblyInformationalVersion("2.0.0")]
 [assembly: AssemblyTitle("LivePhoto Lab 2.0")]
 [assembly: AssemblyProduct("LivePhoto Lab 2.0")]
 [assembly: AssemblyDescription("LivePhoto Lab 2.0")]
 [assembly: AssemblyFileVersion("2.0.0.6")]
 [assembly: AssemblyVersion("2.0.0.6")]
+#else
+[assembly: AssemblyInformationalVersion("2.1.0-beta.1")]
+[assembly: AssemblyTitle("LivePhoto Lab 2.1 Beta 1")]
+[assembly: AssemblyFileVersion("2.1.0.1")]
+[assembly: AssemblyVersion("2.1.0.1")]
+#endif
 namespace LivePhotoLab {
 static class Motion {
     static readonly byte[] Prefix=Encoding.ASCII.GetBytes("http://ns.adobe.com/xap/1.0/\0");
@@ -107,9 +114,12 @@ static class Motion {
         try{File.AppendAllText(Path.Combine(Home,"Replay20.txt"),DateTime.Now.ToString("HH:mm:ss")+"  ["+sid+"] "+msg+Environment.NewLine,Encoding.UTF8);}catch{}
     }
     internal static Picture Original(Photo p){
+        return Pair(EncodedCover(p,p.Movie.Length),p.Movie);
+    }
+    internal static byte[] EncodedCover(Photo p,int movieLength){
         bool rendered;
         bool qt=Encoding.ASCII.GetString(p.Movie,4,4)=="ftyp"?Encoding.ASCII.GetString(p.Movie,8,4)=="qt  ":p.VideoExt==".mov";
-        byte[] xmp=Metadata(p.Movie.Length,qt);
+        byte[] xmp=Metadata(movieLength,qt);
         rendered=p.ImageExt!=".jpg";
         byte[] jpeg;
         try{jpeg=Cover(p,xmp,!rendered);}
@@ -118,10 +128,10 @@ static class Motion {
             rendered=true;jpeg=Cover(p,xmp,false);
         }
         Log("原视频 "+(qt?"MOV":"MP4")+"，封面重新编码="+rendered);
-        return Pair(jpeg,p.Movie);
+        return jpeg;
     }
     // Reject mislabeled neighbors without decoding or re-encoding their pixels.
-    static bool HeaderMatches(string ext,byte[] b){
+    internal static bool HeaderMatches(string ext,byte[] b){
         if(b.Length<12)return false;
         string tag=Encoding.ASCII.GetString(b,0,12);
         switch(ext){
@@ -211,7 +221,7 @@ static class Motion {
     internal static bool QuietRoute(string action){
         return action==""||action=="--quiet"||action=="--quiet-prev"||action=="--quiet-next";
     }
-    static bool CanReadNeighbors(string path){
+    internal static bool CanReadNeighbors(string path){
         try{
             if(path.StartsWith(@"\\",StringComparison.Ordinal))return false;
             DriveType drive=new DriveInfo(Path.GetPathRoot(path)).DriveType;
